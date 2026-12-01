@@ -21,7 +21,7 @@ tar -xf "${INDEXER_TAR_NAME}"
 ## TOOLS
 
 ## Variables
-TOOLS_PATH=${NAME}-${VERSION}/plugins/opensearch-security/tools
+TOOLS_PATH=${NAME}-${VERSION}/plugins/wazuh-indexer-security/tools
 CERT_TOOL=${TOOLS_PATH}/wazuh-certs-tool.sh
 
 # generate certificates

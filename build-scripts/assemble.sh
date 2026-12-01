@@ -12,11 +12,11 @@ source "${LIB_DIR}/retry.sh"
 TEST=${TEST:-false}
 
 if ($TEST); then
-    plugins=(
-        "opensearch-security"
-    )
+    plugins=()
     internal_plugins=()
-    wazuh_plugins=()
+    wazuh_plugins=(
+        "wazuh-indexer-security"
+    )
 else
     plugins=(
         "opensearch-job-scheduler"
@@ -24,7 +24,6 @@ else
         "opensearch-custom-codecs" # Provides the zstd/zstd_no_dict index codecs
         "geospatial"               # "opensearch-geospatial"
         "opensearch-index-management"
-        "opensearch-security"
     )
     # Plugins built from this repository, installed from the local Maven repo
     # (published by ./gradlew publishToMavenLocal in build.sh)
@@ -32,6 +31,7 @@ else
         "workload-management"
     )
     wazuh_plugins=(
+        "wazuh-indexer-security" # Fork of "opensearch-security"
         "wazuh-indexer-setup"
         "wazuh-indexer-alerting"
         "wazuh-indexer-security-analytics"
@@ -58,6 +58,7 @@ function usage() {
     echo -e "-s SECURITY_HASH\t[Optional] wazuh-indexer-security-analytics commit hash, default is '0'."
     echo -e "-n NOTIFICATIONS_HASH\t[Optional] wazuh-indexer-notifications commit hash, default is '0'."
     echo -e "-t ALERTING_HASH\t[Optional] wazuh-indexer-alerting commit hash, default is '0'."
+    echo -e "-u SECURITY_PLUGIN_HASH\t[Optional] wazuh-indexer-security commit hash, default is '0'."
     echo -e "-o OUTPUT\t[Optional] Output path, default is 'artifacts'."
     echo -e "-h help"
 }
@@ -67,7 +68,7 @@ function usage() {
 # ====
 function parse_args() {
 
-    while getopts ":ho:p:a:d:r:l:e:s:n:t:" arg; do
+    while getopts ":ho:p:a:d:r:l:e:s:n:t:u:" arg; do
         case $arg in
         h)
             usage
@@ -103,6 +104,9 @@ function parse_args() {
         t)
             ALERTING_HASH=$OPTARG
             ;;
+        u)
+            SECURITY_PLUGIN_HASH=$OPTARG
+            ;;
         :)
             echo "Error: -${OPTARG} requires an argument"
             usage
@@ -129,6 +133,7 @@ function parse_args() {
     [ -z "$SECURITY_HASH" ] && SECURITY_HASH="0"
     [ -z "$NOTIFICATIONS_HASH" ] && NOTIFICATIONS_HASH="0"
     [ -z "$ALERTING_HASH" ] && ALERTING_HASH="0"
+    [ -z "$SECURITY_PLUGIN_HASH" ] && SECURITY_PLUGIN_HASH="0"
 
     case $PLATFORM-$DISTRIBUTION-$ARCHITECTURE in
     linux-tar-x64 | darwin-tar-x64)
@@ -338,7 +343,7 @@ function add_configuration_files() {
 # Remove unneeded files
 # ====
 function remove_unneeded_files() {
-    rm "$PATH_PLUGINS/opensearch-security/tools/install_demo_configuration.sh"
+    rm "$PATH_PLUGINS/wazuh-indexer-security/tools/install_demo_configuration.sh"
 }
 
 # ====
@@ -547,7 +552,7 @@ function generate_installer_version_file() {
     local dir
     dir="${1}"
     jq \
-      --arg commit "${INDEXER_HASH}-${PLUGINS_HASH}-${REPORTING_HASH}-${SECURITY_HASH}-${NOTIFICATIONS_HASH}-${ALERTING_HASH}" \
+      --arg commit "${INDEXER_HASH}-${PLUGINS_HASH}-${REPORTING_HASH}-${SECURITY_HASH}-${NOTIFICATIONS_HASH}-${ALERTING_HASH}-${SECURITY_PLUGIN_HASH}" \
       '. + {"commit": $commit}' \
       "${REPO_PATH}"/VERSION.json > "${dir}"/VERSION.json
 }

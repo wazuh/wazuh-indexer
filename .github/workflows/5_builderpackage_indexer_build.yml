@@ -49,6 +49,9 @@ on:
       common_utils_plugin_ref:
         type: string
         required: true
+      security_plugin_ref:
+        type: string
+        required: true
     secrets:
       AWS_INDEXER_ACTIONS_ROLE:
         required: true
@@ -101,6 +104,7 @@ jobs:
             -n "${{ inputs.notifications_plugin_ref }}" \
             -t "${{ inputs.alerting_plugin_ref }}" \
             -c "${{ inputs.common_utils_plugin_ref }}" \
+            -u "${{ inputs.security_plugin_ref }}" \
             -R "${{ inputs.revision }}" \
             -d "${{ inputs.distribution }}" \
             -a "${{ inputs.architecture }}"

@@ -26,7 +26,7 @@ function check_project_root_folder() {
 # ====
 function parse_args() {
 
-    while getopts ":p:r:s:n:t:c:R:S:d:a:e:b:Dh" arg; do
+    while getopts ":p:r:s:n:t:c:u:R:S:d:a:e:b:Dh" arg; do
         case $arg in
         h)
             usage
@@ -49,6 +49,9 @@ function parse_args() {
             ;;
         c)
             COMMON_UTILS_BRANCH=$OPTARG
+            ;;
+        u)
+            SECURITY_BRANCH=$OPTARG
             ;;
         e)
             ENGINE_TARBALL=$OPTARG
@@ -90,6 +93,7 @@ function parse_args() {
     [ -z "$NOTIFICATIONS_BRANCH" ] && NOTIFICATIONS_BRANCH="main"
     [ -z "$ALERTING_BRANCH" ] && ALERTING_BRANCH="main"
     [ -z "$COMMON_UTILS_BRANCH" ] && COMMON_UTILS_BRANCH="main"
+    [ -z "$SECURITY_BRANCH" ] && SECURITY_BRANCH="main"
     [ -z "$REVISION" ] && REVISION="0"
     [ -z "$IS_STAGE" ] && IS_STAGE="false"
     [ -z "$DISTRIBUTION" ] && DISTRIBUTION="rpm"
@@ -121,6 +125,7 @@ function usage() {
     echo -e "-n NOTIFICATIONS_BRANCH\t\t[Optional] wazuh-indexer-notifications repo branch, default is 'main'."
     echo -e "-t ALERTING_BRANCH\t\t[Optional] wazuh-indexer-alerting repo branch, default is 'main'."
     echo -e "-c COMMON_UTILS_BRANCH\t\t[Optional] wazuh-indexer-common-utils repo branch, default is 'main'."
+    echo -e "-u SECURITY_BRANCH\t\t[Optional] wazuh-indexer-security repo branch, default is 'main'."
     echo -e "-e ENGINE_TARBALL\t\t[Required for all and package] Path to wazuh-engine tarball (.tar.gz) on the host."
     echo -e "-R REVISION\t[Optional] Package revision, default is '0'."
     echo -e "-S STAGE\t[Optional] Staging build, default is 'false'."
@@ -160,6 +165,7 @@ function main() {
     export NOTIFICATIONS_BRANCH
     export ALERTING_BRANCH
     export COMMON_UTILS_BRANCH
+    export SECURITY_BRANCH
     export ENGINE_TARBALL
     export REVISION
     export IS_STAGE

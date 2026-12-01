@@ -35,6 +35,7 @@ SECURITY_ANALYTICS_BRANCH=${SECURITY_ANALYTICS_BRANCH:-main}
 NOTIFICATIONS_BRANCH=${NOTIFICATIONS_BRANCH:-main}
 ALERTING_BRANCH=${ALERTING_BRANCH:-main}
 COMMON_UTILS_BRANCH=${COMMON_UTILS_BRANCH:-main}
+SECURITY_BRANCH=${SECURITY_BRANCH:-main}
 ENGINE_TARBALL=${ENGINE_TARBALL:-}
 REVISION=${REVISION:-0}
 IS_STAGE=${IS_STAGE:-false}
@@ -59,6 +60,7 @@ declare -A REPOS=(
     [COMMON_UTILS]="wazuh-indexer-common-utils|$COMMON_UTILS_BRANCH"
     [NOTIFICATIONS]="wazuh-indexer-notifications|$NOTIFICATIONS_BRANCH"
     [ALERTING]="wazuh-indexer-alerting|$ALERTING_BRANCH"
+    [SECURITY]="wazuh-indexer-security|$SECURITY_BRANCH"
 )
 
 # Set repo directory variables
@@ -68,6 +70,7 @@ SECURITY_ANALYTICS_REPO_DIR="/repositories/wazuh-indexer-security-analytics"
 NOTIFICATIONS_REPO_DIR="/repositories/wazuh-indexer-notifications"
 ALERTING_REPO_DIR="/repositories/wazuh-indexer-alerting"
 COMMON_UTILS_REPO_DIR="/repositories/wazuh-indexer-common-utils"
+SECURITY_REPO_DIR="/repositories/wazuh-indexer-security"
 
 # Function to clone repositories
 clone_repositories() {
@@ -183,6 +186,18 @@ build_alerting() {
     retry "$RETRY_ATTEMPTS" "$RETRY_DELAY_GRADLE" ./gradlew publishToMavenLocal -Dversion="$version" -Drevision="$revision" --no-daemon -x check
 }
 
+# Function to build wazuh-indexer-security
+build_security() {
+    echo "----------------------------------------"
+    echo "Building Security"
+    echo "----------------------------------------"
+    local version="$1"
+    local revision="$2"
+    cd ${SECURITY_REPO_DIR}
+    echo "Building security..."
+    retry "$RETRY_ATTEMPTS" "$RETRY_DELAY_GRADLE" ./gradlew publishToMavenLocal -Dversion="$version" -Drevision="$revision" --no-daemon -x check
+}
+
 # Function to copy builds
 copy_builds() {
     echo "----------------------------------------"
@@ -203,6 +218,7 @@ copy_builds() {
         "wazuh-indexer-notifications-core"
         "wazuh-indexer-notifications"
         "wazuh-indexer-alerting"
+        "wazuh-indexer-security"
     )
     for artifact in "${maven_plugins[@]}"; do
         echo "Copying ${artifact}..."
@@ -258,6 +274,7 @@ write_commits_file() {
         "wazuh-indexer-notifications|${NOTIFICATIONS_REPO_DIR}" \
         "wazuh-indexer-reporting|${REPORTING_REPO_DIR}" \
         "wazuh-indexer-plugins|${PLUGINS_REPO_DIR}" \
+        "wazuh-indexer-security|${SECURITY_REPO_DIR}" \
         "wazuh-indexer|${HOME}"; do
         IFS='|' read -r repo_name repo_dir <<<"$entry"
         full=$(git -C "$repo_dir" rev-parse HEAD)
@@ -309,6 +326,7 @@ read_commits_file() {
         wazuh-indexer-security-analytics) security_analytics_hash=$short ;;
         wazuh-indexer-notifications) notifications_hash=$short ;;
         wazuh-indexer-alerting) alerting_hash=$short ;;
+        wazuh-indexer-security) security_hash=$short ;;
         wazuh-indexer) indexer_full=$full ;;
         esac
     done < <(grep -v '^#' ~/artifacts/commits.txt)
@@ -341,6 +359,7 @@ prepare_dist() {
         -s "$security_analytics_hash" \
         -n "$notifications_hash" \
         -t "$alerting_hash" \
+        -u "$security_hash" \
         "$(if [ "$IS_STAGE" = "true" ]; then echo "-x"; fi)")
 
     mkdir -p ~/artifacts/dist
@@ -360,7 +379,8 @@ assemble_package() {
         -e "$reporting_hash" \
         -s "$security_analytics_hash" \
         -n "$notifications_hash" \
-        -t "$alerting_hash"
+        -t "$alerting_hash" \
+        -u "$security_hash"
 }
 
 # Build stage: clone the repositories, build the plugins and the OpenSearch core.
@@ -375,6 +395,7 @@ run_build_stage() {
     build_notifications "$VERSION" "$REVISION"
     build_reporting "$VERSION" "$REVISION"
     build_plugins "$VERSION" "$REVISION"
+    build_security "$VERSION" "$REVISION"
 
     copy_builds "$VERSION" "$REVISION"
     write_commits_file

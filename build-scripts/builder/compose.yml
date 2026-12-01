@@ -12,6 +12,7 @@ services:
       - NOTIFICATIONS_BRANCH=${NOTIFICATIONS_BRANCH:-main}
       - ALERTING_BRANCH=${ALERTING_BRANCH:-main}
       - COMMON_UTILS_BRANCH=${COMMON_UTILS_BRANCH:-main}
+      - SECURITY_BRANCH=${SECURITY_BRANCH:-main}
       - ENGINE_TARBALL=${ENGINE_TARBALL:-}
       - REVISION=${REVISION:-0}
       - IS_STAGE=${IS_STAGE:-false}
@@ -27,6 +28,7 @@ services:
       - wazuh-indexer-notifications:/home/wazuh-indexer/wazuh-indexer-notifications
       - wazuh-indexer-alerting:/home/wazuh-indexer/wazuh-indexer-alerting
       - wazuh-indexer-common-utils:/home/wazuh-indexer/wazuh-indexer-common-utils
+      - wazuh-indexer-security:/home/wazuh-indexer/wazuh-indexer-security
       - ${ENGINE_TARBALL:-/dev/null}:/tmp/engine-tarball.tar.gz:ro
     entrypoint: ["/bin/bash", "/entrypoint.sh"]
     user: "1000:1000"
@@ -38,3 +40,4 @@ volumes:
   wazuh-indexer-notifications:
   wazuh-indexer-alerting:
   wazuh-indexer-common-utils:
+  wazuh-indexer-security:

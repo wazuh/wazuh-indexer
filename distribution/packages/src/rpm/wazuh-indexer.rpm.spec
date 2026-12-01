@@ -99,8 +99,8 @@ mkdir -p %{buildroot}%{certs_dir}
 # Install directories/files
 cp -a etc usr var %{buildroot}
 chmod 0755 %{buildroot}%{product_dir}/bin/*
-if [ -d %{buildroot}%{product_dir}/plugins/opensearch-security ]; then
-    chmod 0755 %{buildroot}%{product_dir}/plugins/opensearch-security/tools/*
+if [ -d %{buildroot}%{product_dir}/plugins/wazuh-indexer-security ]; then
+    chmod 0755 %{buildroot}%{product_dir}/plugins/wazuh-indexer-security/tools/*
 fi
 
 # Pre-populate the folders to ensure rpm build success even without all plugins
@@ -144,7 +144,7 @@ set -- "$@" "%%dir %{log_dir}"
 set -- "$@" "%%dir %{certs_dir}"
 set -- "$@" "%%dir %{snapshots_dir}"
 set -- "$@" "%{product_dir}/VERSION.json"
-set -- "$@" "%{product_dir}/plugins/opensearch-security/tools/.*\.sh"
+set -- "$@" "%{product_dir}/plugins/wazuh-indexer-security/tools/.*\.sh"
 set -- "$@" "%{product_dir}/tools/.*\.sh"
 set -- "$@" "%%dir %{product_dir}/engine"
 set -- "$@" "%%dir %{product_dir}/engine/.*"
@@ -719,7 +719,7 @@ exit 0
 
 # Files that need other permissions
 %attr(440, root, %{name}) %{product_dir}/VERSION.json
-%attr(750, root, %{name}) %{product_dir}/plugins/opensearch-security/tools/*.sh
+%attr(750, root, %{name}) %{product_dir}/plugins/wazuh-indexer-security/tools/*.sh
 %attr(750, root, %{name}) %{product_dir}/tools/*.sh
 %attr(750, root, %{name}) %{product_dir}/bin/*
 %attr(750, root, %{name}) %{product_dir}/jdk/bin/*

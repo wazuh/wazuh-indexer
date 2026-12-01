@@ -4,6 +4,8 @@ on:
     types: [opened, synchronize, ready_for_review]
     paths:
       - "distribution/src/config/security/roles.wazuh.yml"
+      - "distribution/src/config/security/action_groups.wazuh.yml"
+      - "tools/check_action_group_pairs.sh"
 
 permissions:
   contents: read
@@ -46,3 +48,6 @@ jobs:
 
       - name: No role can open a scroll it cannot clear
         run: bash tools/check_scroll_clear_permissions.sh
+
+      - name: Every action group grants the upstream actions and the bulk its actions run
+        run: bash tools/check_action_group_pairs.sh

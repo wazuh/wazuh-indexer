@@ -106,7 +106,7 @@ download_snapshots() {
     echo "----------------------------------------"
 
     retry "$RETRY_ATTEMPTS" "$RETRY_DELAY_SNAPSHOTS" bash ~/build-scripts/download_snapshots.sh \
-        --env "${CTI_API_URL:-https://api.pre.cloud.wazuh.com/api/v1}" \
+        --env "${CTI_API_URL:-https://api.cloud.wazuh.com/api/v1}" \
         --output-dir ~/artifacts/snapshots
 }
 

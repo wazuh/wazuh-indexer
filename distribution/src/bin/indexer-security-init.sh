@@ -55,7 +55,7 @@ WAZUH_INDEXER_ROOT_CA="${WAZUH_INDEXER_ROOT_CA##*: }"
 WAZUH_INDEXER_ROOT_CA="$(echo "${WAZUH_INDEXER_ROOT_CA}" | tr -d "[\"\']")"
 WAZUH_INDEXER_ADMIN_PATH="$(dirname "${WAZUH_INDEXER_ROOT_CA}" 2>&1)"
 SECURITY_PATH="${INSTALL_PATH}/plugins/wazuh-indexer-security"
-SECURITY_CONFIG_PATH="${CONFIG_PATH}/opensearch-security"
+SECURITY_CONFIG_PATH="${CONFIG_PATH}/wazuh-indexer-security"
 
 # -----------------------------------------------------------------------------
 
@@ -174,7 +174,7 @@ securityadmin() {
         # the service account could plant is executed or read with its privileges.
         (cd / && OPENSEARCH_CONF_DIR="${CONFIG_PATH}" JAVA_HOME="${INSTALL_PATH}/jdk" "${SECURITY_PATH}/tools/securityadmin.sh" -cd "${SECURITY_CONFIG_PATH}" -cacert "${WAZUH_INDEXER_ROOT_CA}" -cert "${WAZUH_INDEXER_ADMIN_PATH}/admin.pem" -key "${WAZUH_INDEXER_ADMIN_PATH}/admin-key.pem" -h "${HOST}" -p "${PORT}" ${OPTIONS})
     else
-        echo "ERROR: this tool try to find admin.pem and admin-key.pem in ${WAZUH_INDEXER_ADMIN_PATH} but it couldn't. In this case, you must run manually the Indexer security initializer by running the command: JAVA_HOME=\"/usr/share/wazuh-indexer/jdk\" OPENSEARCH_CONF_DIR=\"/etc/wazuh-indexer\" /usr/share/wazuh-indexer/plugins/wazuh-indexer-security/tools/securityadmin.sh -cd /etc/wazuh-indexer/opensearch-security -cacert /path/to/root-ca.pem -cert /path/to/admin.pem -key /path/to/admin-key.pem -h ${HOST} -p ${PORT} ${OPTIONS} replacing /path/to/ by your certificates path."
+        echo "ERROR: this tool try to find admin.pem and admin-key.pem in ${WAZUH_INDEXER_ADMIN_PATH} but it couldn't. In this case, you must run manually the Indexer security initializer by running the command: JAVA_HOME=\"/usr/share/wazuh-indexer/jdk\" OPENSEARCH_CONF_DIR=\"/etc/wazuh-indexer\" /usr/share/wazuh-indexer/plugins/wazuh-indexer-security/tools/securityadmin.sh -cd /etc/wazuh-indexer/wazuh-indexer-security -cacert /path/to/root-ca.pem -cert /path/to/admin.pem -key /path/to/admin-key.pem -h ${HOST} -p ${PORT} ${OPTIONS} replacing /path/to/ by your certificates path."
         exit 1
     fi
 

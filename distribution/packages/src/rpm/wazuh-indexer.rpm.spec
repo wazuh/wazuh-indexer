@@ -137,7 +137,7 @@ set -- "$@" "%{_sysconfdir}/sysconfig/%{name}"
 set -- "$@" "%{config_dir}/log4j2.properties"
 set -- "$@" "%{config_dir}/jvm.options"
 set -- "$@" "%{config_dir}/opensearch.yml"
-set -- "$@" "%{config_dir}/opensearch-security/.*"
+set -- "$@" "%{config_dir}/wazuh-indexer-security/.*"
 set -- "$@" "%%dir %{data_dir}"
 set -- "$@" "%%dir %{repo_dir}"
 set -- "$@" "%%dir %{log_dir}"
@@ -561,17 +561,17 @@ if [ $1 -eq 0 ]; then
     # carry credential material for a package that is no longer installed. There
     # is nothing to recover from them: the digests are meaningless without the
     # cluster they were uploaded to.
-    rm -f %{config_dir}/opensearch-security/internal_users.yml.rpmsave \
+    rm -f %{config_dir}/wazuh-indexer-security/internal_users.yml.rpmsave \
           %{config_dir}/opensearch.yml.rpmsave
 
     # %post creates the tmp directory, so it is not in the file list and rpm
     # would leave it. The package's directories themselves only go if nothing
     # else is left in them: indexed data is never deleted here. rpm could not
-    # remove opensearch-security/ while the .rpmsave deleted above was still in
+    # remove wazuh-indexer-security/ while the .rpmsave deleted above was still in
     # it, nor the product directory while the engine's runtime files deleted at
     # the top were, so they go here too.
     rm -rf %{data_dir}/tmp
-    rmdir %{config_dir}/opensearch-security %{config_dir} %{product_dir} %{data_dir} %{log_dir} > /dev/null 2>&1 || true
+    rmdir %{config_dir}/wazuh-indexer-security %{config_dir} %{product_dir} %{data_dir} %{log_dir} > /dev/null 2>&1 || true
 
     # The package manages its own directories and nothing else. Hand every file
     # the service account owns in them over to root before the account goes:
@@ -687,7 +687,7 @@ exit 0
 %config(noreplace) %attr(0640, root, %{name}) %{config_dir}/log4j2.properties
 %config(noreplace) %attr(0640, root, %{name}) %{config_dir}/jvm.options
 %config(noreplace) %attr(0640, root, %{name}) %{config_dir}/opensearch.yml
-%config(noreplace) %attr(0640, root, %{name}) %{config_dir}/opensearch-security/*
+%config(noreplace) %attr(0640, root, %{name}) %{config_dir}/wazuh-indexer-security/*
 
 %if %reportsscheduler_plugin
 %config(noreplace) %attr(0640, root, %{name}) %{config_dir}/opensearch-reports-scheduler/reports-scheduler.yml

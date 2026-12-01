@@ -17,7 +17,7 @@
 | [#1](https://github.com/wazuh/wazuh-indexer-reporting/issues/1) [#999](https://github.com/wazuh/wazuh-indexer/issues/999) | Add `wazuh-indexer-reports-scheduler` plugin, replacing `opensearch-reports-scheduler` |
 | [#1](https://github.com/wazuh/wazuh-indexer-security-analytics/issues/1) [#1270](https://github.com/wazuh/wazuh-indexer/issues/1270) | Add `wazuh-indexer-security-analytics` plugin, a fork of `opensearch-security-analytics` |
 | [#1](https://github.com/wazuh/wazuh-indexer-alerting/issues/1) | Add `wazuh-indexer-alerting` plugin, replacing `opensearch-alerting` |
-| [#1](https://github.com/wazuh/wazuh-indexer-security/issues/1) | Add `wazuh-indexer-security` plugin, a fork of `opensearch-security`, replacing the Maven Central release |
+| [#1](https://github.com/wazuh/wazuh-indexer-security/issues/1) [#2184](https://github.com/wazuh/wazuh-indexer/issues/2184) | Add `wazuh-indexer-security` plugin, a fork of `opensearch-security`, replacing the Maven Central release |
 | [#2](https://github.com/wazuh/wazuh-indexer-notifications/issues/2) [#1335](https://github.com/wazuh/wazuh-indexer/issues/1335) | Add `wazuh-indexer-notifications` and `wazuh-indexer-notifications-core` plugins, replacing `opensearch-notifications` and `opensearch-notifications-core` |
 
 ### Changed

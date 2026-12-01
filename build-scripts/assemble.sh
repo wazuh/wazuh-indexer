@@ -302,32 +302,32 @@ function exclude_flushes_from_audit() {
 # ====
 function add_configuration_files() {
     # Add our settings to the configuration files
-    cat "$PATH_CONF/security/roles.wazuh.yml" >>"$PATH_CONF/opensearch-security/roles.yml"
-    cat "$PATH_CONF/security/roles_mapping.wazuh.yml" >>"$PATH_CONF/opensearch-security/roles_mapping.yml"
-    cat "$PATH_CONF/security/internal_users.wazuh.yml" >>"$PATH_CONF/opensearch-security/internal_users.yml"
-    cat "$PATH_CONF/security/action_groups.wazuh.yml" >>"$PATH_CONF/opensearch-security/action_groups.yml"
+    cat "$PATH_CONF/security/roles.wazuh.yml" >>"$PATH_CONF/wazuh-indexer-security/roles.yml"
+    cat "$PATH_CONF/security/roles_mapping.wazuh.yml" >>"$PATH_CONF/wazuh-indexer-security/roles_mapping.yml"
+    cat "$PATH_CONF/security/internal_users.wazuh.yml" >>"$PATH_CONF/wazuh-indexer-security/internal_users.yml"
+    cat "$PATH_CONF/security/action_groups.wazuh.yml" >>"$PATH_CONF/wazuh-indexer-security/action_groups.yml"
 
     # Deleting unused users.
     for user in anomalyadmin kibanaro logstash readall snapshotrestore; do
-        remove_security_entry "$user" "$PATH_CONF/opensearch-security/internal_users.yml"
+        remove_security_entry "$user" "$PATH_CONF/wazuh-indexer-security/internal_users.yml"
     done
 
     # internal_users.wazuh.yml already declares a hash placeholder for "wazuh-manager".
     set_security_hash_placeholder "admin" "WAZUH_INDEXER_ADMIN_PASSWORD" \
-        "$PATH_CONF/opensearch-security/internal_users.yml"
+        "$PATH_CONF/wazuh-indexer-security/internal_users.yml"
     set_security_hash_placeholder "kibanaserver" "WAZUH_INDEXER_KIBANASERVER_PASSWORD" \
-        "$PATH_CONF/opensearch-security/internal_users.yml"
+        "$PATH_CONF/wazuh-indexer-security/internal_users.yml"
 
     # Deleting unused role mappings
     for mapping in kibana_user readall logstash manage_snapshots own_index; do
-        remove_security_entry "$mapping" "$PATH_CONF/opensearch-security/roles_mapping.yml"
+        remove_security_entry "$mapping" "$PATH_CONF/wazuh-indexer-security/roles_mapping.yml"
     done
 
     # Disable multi-tenancy
-    sed -i 's/#kibana:/kibana:/' "$PATH_CONF/opensearch-security/config.yml"
-    sed -i 's/#multitenancy_enabled: true/  multitenancy_enabled: false/' "$PATH_CONF/opensearch-security/config.yml"
+    sed -i 's/#kibana:/kibana:/' "$PATH_CONF/wazuh-indexer-security/config.yml"
+    sed -i 's/#multitenancy_enabled: true/  multitenancy_enabled: false/' "$PATH_CONF/wazuh-indexer-security/config.yml"
 
-    exclude_flushes_from_audit "$PATH_CONF/opensearch-security/audit.yml"
+    exclude_flushes_from_audit "$PATH_CONF/wazuh-indexer-security/audit.yml"
 
     cp "$PATH_CONF/opensearch.prod.yml" "$PATH_CONF/opensearch.yml"
 
@@ -458,12 +458,6 @@ function install_plugins() {
 
         OPENSEARCH_PATH_CONF=$PATH_CONF "${PATH_BIN}/opensearch-plugin" install --batch --verbose "file:${plugin_path}"
     done
-
-    # The plugin installer places a plugin's configuration under $PATH_CONF/<plugin name>/,
-    # but the security plugin reads its configuration from $PATH_CONF/opensearch-security/:
-    # the directory is part of the plugin's code, not of its name, and the packages, the
-    # init scripts, the installation assistant and the documentation address it there too.
-    mv "$PATH_CONF/wazuh-indexer-security" "$PATH_CONF/opensearch-security"
 }
 
 # ====

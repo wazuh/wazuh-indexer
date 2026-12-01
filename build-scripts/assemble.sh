@@ -458,6 +458,12 @@ function install_plugins() {
 
         OPENSEARCH_PATH_CONF=$PATH_CONF "${PATH_BIN}/opensearch-plugin" install --batch --verbose "file:${plugin_path}"
     done
+
+    # The plugin installer places a plugin's configuration under $PATH_CONF/<plugin name>/,
+    # but the security plugin reads its configuration from $PATH_CONF/opensearch-security/:
+    # the directory is part of the plugin's code, not of its name, and the packages, the
+    # init scripts, the installation assistant and the documentation address it there too.
+    mv "$PATH_CONF/wazuh-indexer-security" "$PATH_CONF/opensearch-security"
 }
 
 # ====

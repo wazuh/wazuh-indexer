@@ -21,7 +21,7 @@ tar -xf "${INDEXER_TAR_NAME}"
 ## TOOLS
 
 ## Variables
-TOOLS_PATH=${NAME}-${VERSION}/plugins/opensearch-security/tools
+TOOLS_PATH=${NAME}-${VERSION}/plugins/wazuh-indexer-security/tools
 CERT_TOOL=${TOOLS_PATH}/wazuh-certs-tool.sh
 
 # generate certificates
@@ -30,7 +30,7 @@ chmod 755 wazuh-certs-tool.sh && bash wazuh-certs-tool.sh -A
 
 # copy to target
 mkdir -p ${TARGET_DIR}${INDEXER_HOME}
-# mkdir -p ${TARGET_DIR}${INDEXER_HOME}/opensearch-security/ <-- empty dir
+# mkdir -p ${TARGET_DIR}${INDEXER_HOME}/wazuh-indexer-security/ <-- empty dir
 mkdir -p ${TARGET_DIR}${CONFIG_DIR}
 mkdir -p ${TARGET_DIR}${LIB_DIR}
 mkdir -p ${TARGET_DIR}${LOG_DIR}

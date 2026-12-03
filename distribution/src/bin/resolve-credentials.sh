@@ -107,9 +107,9 @@ fi
 . "${HELPER_DIR}/wazuh-indexer-credentials.sh"
 
 CONFIG_DIR="${WAZUH_INDEXER_CONFIG_DIR-/etc/wazuh-indexer}"
-SECURITY_CONFIG_DIR="${CONFIG_DIR}/opensearch-security"
+SECURITY_CONFIG_DIR="${CONFIG_DIR}/wazuh-indexer-security"
 INTERNAL_USERS="${SECURITY_CONFIG_DIR}/internal_users.yml"
-SECURITY_TOOLS="${DIR}/plugins/opensearch-security/tools"
+SECURITY_TOOLS="${DIR}/plugins/wazuh-indexer-security/tools"
 CONFIG_FILE="${CONFIG_DIR}/opensearch.yml"
 CERTS_DIR="${CONFIG_DIR}/certs"
 DATA_DIR="${WAZUH_INDEXER_DATA_DIR-/var/lib/wazuh-indexer}"

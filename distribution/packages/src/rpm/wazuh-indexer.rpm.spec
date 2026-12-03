@@ -736,10 +736,10 @@ exit 0
 %changelog
 * Wed Dec 16 2026 support <info@wazuh.com> - 4.14.13
 - More info: https://documentation.wazuh.com/current/release-notes/release-4-14-13.html
-* Wed Dec 02 2026 support <info@wazuh.com> - 5.1.0
-- More info: https://documentation.wazuh.com/current/release-notes/release-5-1-0.html
 * Thu Dec 10 2026 support <info@wazuh.com> - 4.14.12
 - More info: https://documentation.wazuh.com/current/release-notes/release-4-14-12.html
+* Wed Dec 02 2026 support <info@wazuh.com> - 5.1.0
+- More info: https://documentation.wazuh.com/current/release-notes/release-5-1-0.html
 * Wed Dec 02 2026 support <info@wazuh.com> - 5.0.1
 - More info: https://documentation.wazuh.com/current/release-notes/release-5-0-1.html
 * Wed Nov 25 2026 support <info@wazuh.com> - 5.0.0

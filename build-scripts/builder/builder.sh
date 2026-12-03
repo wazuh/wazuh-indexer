@@ -26,7 +26,7 @@ function check_project_root_folder() {
 # ====
 function parse_args() {
 
-    while getopts ":p:r:s:n:t:c:R:S:d:a:e:Dh" arg; do
+    while getopts ":p:r:s:n:t:c:u:R:S:d:a:e:b:Dh" arg; do
         case $arg in
         h)
             usage
@@ -50,8 +50,14 @@ function parse_args() {
         c)
             COMMON_UTILS_BRANCH=$OPTARG
             ;;
+        u)
+            SECURITY_BRANCH=$OPTARG
+            ;;
         e)
             ENGINE_TARBALL=$OPTARG
+            ;;
+        b)
+            BUILD_PHASE=$OPTARG
             ;;
         R)
             REVISION=$OPTARG
@@ -87,11 +93,23 @@ function parse_args() {
     [ -z "$NOTIFICATIONS_BRANCH" ] && NOTIFICATIONS_BRANCH="main"
     [ -z "$ALERTING_BRANCH" ] && ALERTING_BRANCH="main"
     [ -z "$COMMON_UTILS_BRANCH" ] && COMMON_UTILS_BRANCH="main"
+    [ -z "$SECURITY_BRANCH" ] && SECURITY_BRANCH="main"
     [ -z "$REVISION" ] && REVISION="0"
     [ -z "$IS_STAGE" ] && IS_STAGE="false"
     [ -z "$DISTRIBUTION" ] && DISTRIBUTION="rpm"
     [ -z "$ARCHITECTURE" ] && ARCHITECTURE="x64"
     [ -z "$DESTROY" ] && DESTROY=false
+    # An exported BUILD_PHASE is honoured when -b is not given.
+    [ -z "$BUILD_PHASE" ] && BUILD_PHASE="all"
+
+    case "$BUILD_PHASE" in
+    all | build | package) ;;
+    *)
+        echo "Error: invalid build phase '${BUILD_PHASE}', expected all, build or package."
+        usage
+        exit 1
+        ;;
+    esac
 }
 
 # ====
@@ -107,11 +125,13 @@ function usage() {
     echo -e "-n NOTIFICATIONS_BRANCH\t\t[Optional] wazuh-indexer-notifications repo branch, default is 'main'."
     echo -e "-t ALERTING_BRANCH\t\t[Optional] wazuh-indexer-alerting repo branch, default is 'main'."
     echo -e "-c COMMON_UTILS_BRANCH\t\t[Optional] wazuh-indexer-common-utils repo branch, default is 'main'."
-    echo -e "-e ENGINE_TARBALL\t\t[Required] Path to wazuh-engine tarball (.tar.gz) on the host."
+    echo -e "-u SECURITY_BRANCH\t\t[Optional] wazuh-indexer-security repo branch, default is 'main'."
+    echo -e "-e ENGINE_TARBALL\t\t[Required for all and package] Path to wazuh-engine tarball (.tar.gz) on the host."
     echo -e "-R REVISION\t[Optional] Package revision, default is '0'."
     echo -e "-S STAGE\t[Optional] Staging build, default is 'false'."
     echo -e "-d DISTRIBUTION\t[Optional] Distribution, default is 'rpm'."
     echo -e "-a ARCHITECTURE\t[Optional] Architecture, default is 'x64'."
+    echo -e "-b BUILD_PHASE\t[Optional] Stage to run: all, build or package, default is 'all'."
     echo -e "-D\tDestroy the docker environment"
     echo -e "-h\tPrint help"
 }
@@ -145,19 +165,21 @@ function main() {
     export NOTIFICATIONS_BRANCH
     export ALERTING_BRANCH
     export COMMON_UTILS_BRANCH
+    export SECURITY_BRANCH
     export ENGINE_TARBALL
     export REVISION
     export IS_STAGE
     export DISTRIBUTION
     export ARCHITECTURE
+    export BUILD_PHASE
 
     if [[ "$DESTROY" == true || "$DESTROY" == "1" ]]; then
         $compose_cmd down -v
         exit 0
     fi
 
-    if [ -z "$ENGINE_TARBALL" ]; then
-        echo "Error: -e ENGINE_TARBALL is required."
+    if [ "$BUILD_PHASE" != "build" ] && [ -z "$ENGINE_TARBALL" ]; then
+        echo "Error: -e ENGINE_TARBALL is required for the '${BUILD_PHASE}' phase."
         usage
         exit 1
     fi

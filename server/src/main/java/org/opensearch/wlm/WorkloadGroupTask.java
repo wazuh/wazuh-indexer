@@ -32,8 +32,8 @@ public class WorkloadGroupTask extends CancellableTask {
     public static final String WORKLOAD_GROUP_ID_HEADER = "workloadGroupId";
     public static final Supplier<String> DEFAULT_WORKLOAD_GROUP_ID_SUPPLIER = () -> "DEFAULT_WORKLOAD_GROUP";
     private final LongSupplier nanoTimeSupplier;
-    private String workloadGroupId;
-    private boolean isWorkloadGroupSet = false;
+    private volatile String workloadGroupId;
+    private volatile boolean isWorkloadGroupSet = false;
 
     public WorkloadGroupTask(long id, String type, String action, String description, TaskId parentTaskId, Map<String, String> headers) {
         this(id, type, action, description, parentTaskId, headers, NO_TIMEOUT, System::nanoTime);
@@ -82,12 +82,13 @@ public class WorkloadGroupTask extends CancellableTask {
      * @param threadContext current threadContext
      */
     public final void setWorkloadGroupId(final ThreadContext threadContext) {
-        isWorkloadGroupSet = true;
         if (threadContext != null && threadContext.getHeader(WORKLOAD_GROUP_ID_HEADER) != null) {
             this.workloadGroupId = threadContext.getHeader(WORKLOAD_GROUP_ID_HEADER);
         } else {
             this.workloadGroupId = DEFAULT_WORKLOAD_GROUP_ID_SUPPLIER.get();
         }
+        // Publish the flag only after the id: other threads check isWorkloadGroupSet() before getWorkloadGroupId()
+        isWorkloadGroupSet = true;
     }
 
     public long getElapsedTime() {

@@ -10,11 +10,15 @@
 #   about each consumer (name, context, type, resource URL, offset).
 #
 # Usage:
-#   ./download_snapshots.sh --env <base-url> [--output-dir <path>] [--help]
+#   ./download_snapshots.sh --env <base-url> [--output-dir <path>] [--version <tag>] [--help]
 #
 # Arguments:
 #   --env <base-url>         CTI API base URL (e.g. https://<your-environment>/api/v1).
 #   --output-dir <path>      Directory for the output .zip files (default: ./snapshots).
+#   --version <tag>          Product version tag sent as the wazuh-tag header. When omitted
+#                            it is read from VERSION.json: the stage is kept only for a
+#                            pre-release CTI API (URL containing ".pre."), since the
+#                            production API serves GA versions only.
 #   --help                   Show this help message and exit.
 #
 # Requirements:
@@ -61,7 +65,9 @@ a manifest.json with consumer metadata.
 Options:
   --env <base-url>        CTI API base URL (e.g. https://<your-environment>/api/v1).
   --output-dir <path>     Output directory (default: ./snapshots).
-  --version <tag>         Product version tag (e.g. 5.0.0-rc1). Auto-detected from VERSION.json if omitted.
+  --version <tag>         Product version tag, sent verbatim (e.g. 5.0.0-rc1). Auto-detected from
+                          VERSION.json if omitted: <version>-<stage> for a pre-release CTI API
+                          (URL containing ".pre."), <version> for the production one.
   --help                  Show this help message and exit.
 
 Example:
@@ -107,7 +113,14 @@ fi
 # Strip trailing slash
 CTI_BASE_URL="${CTI_BASE_URL%/}"
 
-# Auto-detect version from VERSION.json if not provided
+# Auto-detect version from VERSION.json if not provided.
+#
+# The tag follows the same rule as the Content Manager plugin: the pre-release
+# CTI API (URL containing ".pre.") serves content per staged version, so the
+# tag carries the stage (5.0.0-rc1); the production CTI API only knows GA
+# versions, so the stage is dropped (5.0.0). A release candidate is promoted
+# to GA without repackaging, so VERSION.json may still carry a stage while the
+# package already points to production.
 if [[ -z "${WAZUH_TAG}" ]]; then
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     VERSION_FILE="${SCRIPT_DIR}/../VERSION.json"
@@ -116,7 +129,7 @@ if [[ -z "${WAZUH_TAG}" ]]; then
         _stage=$(jq -r '.stage // empty' "${VERSION_FILE}")
         if [[ -n "${_ver}" ]]; then
             WAZUH_TAG="${_ver}"
-            if [[ -n "${_stage}" ]]; then
+            if [[ -n "${_stage}" && "${CTI_BASE_URL}" == *.pre.* ]]; then
                 WAZUH_TAG="${_ver}-${_stage}"
             fi
         fi

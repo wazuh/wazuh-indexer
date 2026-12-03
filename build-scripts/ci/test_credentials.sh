@@ -45,14 +45,14 @@ CREDENTIALS="${EXPORT_DIR}/credentials.env"
 CA_DIR="${CONFIG_DIR}/ca"
 LOCAL_ENV="${CONFIG_DIR}/local.env"
 CERTS_DIR="${CONFIG_DIR}/certs"
-INTERNAL_USERS="${CONFIG_DIR}/opensearch-security/internal_users.yml"
+INTERNAL_USERS="${CONFIG_DIR}/wazuh-indexer-security/internal_users.yml"
 OPENSEARCH_YML="${CONFIG_DIR}/opensearch.yml"
 KEYSTORE="${CONFIG_DIR}/opensearch.keystore"
 DATA_DIR="/var/lib/wazuh-indexer"
 LOG_DIR="/var/log/wazuh-indexer"
 MARKER="${DATA_DIR}/.initialized"
 PRODUCT_DIR="/usr/share/wazuh-indexer"
-SECURITY_TOOLS="${PRODUCT_DIR}/plugins/opensearch-security/tools"
+SECURITY_TOOLS="${PRODUCT_DIR}/plugins/wazuh-indexer-security/tools"
 WAZUH_TOOLS="${PRODUCT_DIR}/tools"
 HELPER="${PRODUCT_DIR}/lib/wazuh-indexer-credentials.sh"
 RESOLVER="${PRODUCT_DIR}/bin/resolve-credentials.sh"
@@ -493,7 +493,7 @@ check "${CONFIG_DIR} is root:wazuh-indexer 0750" is 750 "${CONFIG_DIR}" root:waz
 for f in opensearch.yml jvm.options log4j2.properties; do
     check "${f} is root:wazuh-indexer 0640" is 640 "${CONFIG_DIR}/${f}" root:wazuh-indexer
 done
-check "opensearch-security/ is root:wazuh-indexer 0750" is 750 "${CONFIG_DIR}/opensearch-security" root:wazuh-indexer
+check "wazuh-indexer-security/ is root:wazuh-indexer 0750" is 750 "${CONFIG_DIR}/wazuh-indexer-security" root:wazuh-indexer
 check "internal_users.yml is root:wazuh-indexer 0640" is 640 "${INTERNAL_USERS}" root:wazuh-indexer
 check "the keystore was created by the package" test -f "${KEYSTORE}"
 check "the keystore is root:wazuh-indexer 0640" is 640 "${KEYSTORE}" root:wazuh-indexer
@@ -519,7 +519,7 @@ check "no file under ${CONFIG_DIR} carries an execute bit" \
 check "no /etc/wazuh was created" bash -c "[ ! -e /etc/wazuh ]"
 check "the service account cannot create a file in ${CONFIG_DIR}" \
     bash -c "! chroot --userspec=${NAME}:${NAME} --skip-chdir / /bin/sh -c 'touch ${CONFIG_DIR}/planted' 2>/dev/null && [ ! -e '${CONFIG_DIR}/planted' ]"
-for d in certs export ca opensearch-security; do
+for d in certs export ca wazuh-indexer-security; do
     check "the service account cannot create a file in ${d}/" \
         bash -c "! chroot --userspec=${NAME}:${NAME} --skip-chdir / /bin/sh -c 'touch ${CONFIG_DIR}/${d}/planted' 2>/dev/null"
 done
@@ -681,7 +681,7 @@ check_eq "the node DN keeps its order" "C=US,L=California,O=Wazuh,OU=Wazuh,CN=$(
 # The package issues no client certificate. One that a client presents grants nothing: 1.7 checks
 # it against the running node.
 check "the certificate authentication domain is disabled" \
-    bash -c "awk '/clientcert_auth_domain:/{f=1} f && /http_enabled:/{print \$2; exit}' '${CONFIG_DIR}/opensearch-security/config.yml' | grep -qx false"
+    bash -c "awk '/clientcert_auth_domain:/{f=1} f && /http_enabled:/{print \$2; exit}' '${CONFIG_DIR}/wazuh-indexer-security/config.yml' | grep -qx false"
 check "client certificates are not required by the HTTP layer" \
     bash -c "! grep -qE '^plugins.security.ssl.http.clientauth_mode:[[:space:]]*REQUIRE' '${OPENSEARCH_YML}'"
 
@@ -893,7 +893,7 @@ section "1.7c Audit events are stored, flushes are not, and a stop after a flush
 # flush a node right before stopping it, and the closing node cannot store the audit events of that
 # flush: the sink logged one ERROR per flushed shard. So the packaged audit.yml leaves flushes out.
 # See https://github.com/wazuh/wazuh-indexer/issues/2094.
-AUDIT_YML="${CONFIG_DIR}/opensearch-security/audit.yml"
+AUDIT_YML="${CONFIG_DIR}/wazuh-indexer-security/audit.yml"
 AUDIT_STREAM="security-auditlogs"
 CLUSTER_LOG="${LOG_DIR}/wazuh-cluster.log"
 PROBE_INDEX="audit-probe"

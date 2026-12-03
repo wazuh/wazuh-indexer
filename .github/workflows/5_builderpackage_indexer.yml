@@ -147,6 +147,7 @@ jobs:
       notifications_plugin_ref: ${{ steps.branches.outputs.wazuh_indexer_notifications_branch }}
       common_utils_plugin_ref: ${{ steps.branches.outputs.wazuh_indexer_common_utils_branch }}
       alerting_plugin_ref: ${{ steps.branches.outputs.wazuh_indexer_alerting_branch }}
+      security_plugin_ref: ${{ steps.branches.outputs.wazuh_indexer_security_branch }}
       wazuh_ref: ${{ steps.branches.outputs.wazuh_branch }}
     steps:
       - uses: actions/checkout@v7
@@ -334,6 +335,31 @@ jobs:
           echo "version=$(bash ./tools/product_version.sh)" >> "$GITHUB_OUTPUT"
           echo "opensearch_version=$(bash ./tools/opensearch_version.sh)" >> "$GITHUB_OUTPUT"
 
+  get-versions-wazuh-indexer-security:
+    needs: [ branches ]
+    runs-on:
+      - codebuild-github-actions-codebuild-runner-indexer-amd-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      version: ${{ steps.security_version.outputs.version }}
+      opensearch_version: ${{ steps.security_version.outputs.opensearch_version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: wazuh/wazuh-indexer-security
+          ref: ${{ needs.branches.outputs.security_plugin_ref }}
+          fetch-depth: 1
+          sparse-checkout: |
+            VERSION.json
+            tools/product_version.sh
+            tools/opensearch_version.sh
+            build.gradle
+
+      - name: Read versions
+        id: security_version
+        run: |
+          echo "version=$(bash ./tools/product_version.sh)" >> "$GITHUB_OUTPUT"
+          echo "opensearch_version=$(bash ./tools/opensearch_version.sh)" >> "$GITHUB_OUTPUT"
+
   compatibility-check:
     timeout-minutes: 5
     runs-on:
@@ -346,7 +372,8 @@ jobs:
         get-versions-wazuh-indexer-security-analytics,
         get-versions-wazuh-indexer-notifications,
         get-versions-wazuh-indexer-common-utils,
-        get-versions-wazuh-indexer-alerting
+        get-versions-wazuh-indexer-alerting,
+        get-versions-wazuh-indexer-security
       ]
     steps:
       - uses: actions/checkout@v7
@@ -366,6 +393,7 @@ jobs:
             wazuh-indexer-notifications|${{ needs.get-versions-wazuh-indexer-notifications.outputs.version }}|${{ needs.get-versions-wazuh-indexer-notifications.outputs.opensearch_version }}
             wazuh-indexer-common-utils|${{ needs.get-versions-wazuh-indexer-common-utils.outputs.version }}|${{ needs.get-versions-wazuh-indexer-common-utils.outputs.opensearch_version }}
             wazuh-indexer-alerting|${{ needs.get-versions-wazuh-indexer-alerting.outputs.version }}|${{ needs.get-versions-wazuh-indexer-alerting.outputs.opensearch_version }}
+            wazuh-indexer-security|${{ needs.get-versions-wazuh-indexer-security.outputs.version }}|${{ needs.get-versions-wazuh-indexer-security.outputs.opensearch_version }}
         run: |
           bash build-scripts/check_compatibility_versions.sh
 
@@ -470,6 +498,7 @@ jobs:
       notifications_plugin_ref: ${{ needs.branches.outputs.notifications_plugin_ref }}
       alerting_plugin_ref: ${{ needs.branches.outputs.alerting_plugin_ref }}
       common_utils_plugin_ref: ${{ needs.branches.outputs.common_utils_plugin_ref }}
+      security_plugin_ref: ${{ needs.branches.outputs.security_plugin_ref }}
 
   build-tar-arm64:
     needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer]
@@ -493,6 +522,7 @@ jobs:
       notifications_plugin_ref: ${{ needs.branches.outputs.notifications_plugin_ref }}
       alerting_plugin_ref: ${{ needs.branches.outputs.alerting_plugin_ref }}
       common_utils_plugin_ref: ${{ needs.branches.outputs.common_utils_plugin_ref }}
+      security_plugin_ref: ${{ needs.branches.outputs.security_plugin_ref }}
 
   build-deb-x64:
     needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer]
@@ -516,6 +546,7 @@ jobs:
       notifications_plugin_ref: ${{ needs.branches.outputs.notifications_plugin_ref }}
       alerting_plugin_ref: ${{ needs.branches.outputs.alerting_plugin_ref }}
       common_utils_plugin_ref: ${{ needs.branches.outputs.common_utils_plugin_ref }}
+      security_plugin_ref: ${{ needs.branches.outputs.security_plugin_ref }}
 
   build-deb-arm64:
     needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer]
@@ -539,6 +570,7 @@ jobs:
       notifications_plugin_ref: ${{ needs.branches.outputs.notifications_plugin_ref }}
       alerting_plugin_ref: ${{ needs.branches.outputs.alerting_plugin_ref }}
       common_utils_plugin_ref: ${{ needs.branches.outputs.common_utils_plugin_ref }}
+      security_plugin_ref: ${{ needs.branches.outputs.security_plugin_ref }}
 
   build-rpm-x64:
     needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer]
@@ -562,6 +594,7 @@ jobs:
       notifications_plugin_ref: ${{ needs.branches.outputs.notifications_plugin_ref }}
       alerting_plugin_ref: ${{ needs.branches.outputs.alerting_plugin_ref }}
       common_utils_plugin_ref: ${{ needs.branches.outputs.common_utils_plugin_ref }}
+      security_plugin_ref: ${{ needs.branches.outputs.security_plugin_ref }}
 
   build-rpm-arm64:
     needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer]
@@ -585,6 +618,7 @@ jobs:
       notifications_plugin_ref: ${{ needs.branches.outputs.notifications_plugin_ref }}
       alerting_plugin_ref: ${{ needs.branches.outputs.alerting_plugin_ref }}
       common_utils_plugin_ref: ${{ needs.branches.outputs.common_utils_plugin_ref }}
+      security_plugin_ref: ${{ needs.branches.outputs.security_plugin_ref }}
 
   assemble-tar-x64:
     needs: [setup, build-tar-x64, engine-x64]

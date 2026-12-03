@@ -3,7 +3,7 @@
 # Checks the stage contract: the files that the build stage of the builder
 # leaves behind and the package stage consumes (wazuh/wazuh-indexer#2130).
 #
-#   artifacts/plugins/<artifact>-<VERSION>.<REVISION>.zip    7 Wazuh plugins
+#   artifacts/plugins/<artifact>-<VERSION>.<REVISION>.zip    8 Wazuh plugins
 #   artifacts/core/wazuh-indexer-min*<suffix>*.<ext>          core distribution (Gradle name)
 #   plugins/<internal plugin>/build/distributions/<internal plugin>-<OpenSearch version>.zip
 #   artifacts/commits.txt                                     commit of each repository
@@ -23,6 +23,7 @@ WAZUH_PLUGINS=(
     "wazuh-indexer-notifications-core"
     "wazuh-indexer-notifications"
     "wazuh-indexer-alerting"
+    "wazuh-indexer-security"
 )
 
 # Keep in sync with internal_plugins in build-scripts/assemble.sh.
@@ -38,6 +39,7 @@ COMMIT_REPOS=(
     "wazuh-indexer-notifications"
     "wazuh-indexer-reporting"
     "wazuh-indexer-plugins"
+    "wazuh-indexer-security"
     "wazuh-indexer"
 )
 

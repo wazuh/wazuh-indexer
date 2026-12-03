@@ -29,6 +29,7 @@ REPOS=(
     "wazuh-indexer-notifications"
     "wazuh-indexer-common-utils"
     "wazuh-indexer-alerting"
+    "wazuh-indexer-security"
     "wazuh"
 )
 REPO_URLS=(
@@ -38,6 +39,7 @@ REPO_URLS=(
     "https://github.com/wazuh/wazuh-indexer-notifications.git"
     "https://github.com/wazuh/wazuh-indexer-common-utils.git"
     "https://github.com/wazuh/wazuh-indexer-alerting.git"
+    "https://github.com/wazuh/wazuh-indexer-security.git"
     "https://github.com/wazuh/wazuh.git"
 )
 

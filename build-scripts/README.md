@@ -48,6 +48,7 @@ Arguments:
 -n INDEXER_NOTIFICATIONS_BRANCH [Optional] wazuh-indexer-notifications repo branch, default is 'main'.
 -t INDEXER_ALERTING_BRANCH      [Optional] wazuh-indexer-alerting repo branch, default is 'main'.
 -c COMMON_UTILS_BRANCH          [Optional] wazuh-indexer-common-utils repo branch, default is 'main'.
+-u SECURITY_BRANCH              [Optional] wazuh-indexer-security repo branch, default is 'main'.
 -e ENGINE_TARBALL               [Required for all and package] Path to wazuh-engine tarball (.tar.gz) on the host.
 -R REVISION     [Optional] Package revision, default is '0'.
 -S STAGE        [Optional] Staging build, default is 'false'.
@@ -81,13 +82,13 @@ bash builder.sh -b package -d deb -a x64 -R 1 -S true -e ./wazuh-engine-5.0.0-li
 ```
 
 - Both stages must get the same `-d`, `-a` and `-R`. `-S` is only used by `package`.
-- The plugin branches (`-p`, `-r`, `-s`, `-n`, `-t`, `-c`) are only used by `build`.
+- The plugin branches (`-p`, `-r`, `-s`, `-n`, `-t`, `-c`, `-u`) are only used by `build`.
 - The `package` stage checks that the stage contract is complete and fails listing what is missing. It also fails if the checked-out wazuh-indexer commit differs from the one the `build` stage recorded.
 - `build` cleans `artifacts/dist`, `artifacts/tmp`, `artifacts/core` and the Gradle distribution outputs before compiling. `package` cleans `artifacts/dist` and `artifacts/tmp`.
 - The stage can also be set with the `BUILD_PHASE` environment variable when `-b` is not given.
 - The engine tarball must keep its name, `wazuh-engine-<version>-linux-<amd64|arm64>.tar.gz`: the assembly looks it up by that pattern.
 
-> The `STAGE` option defines the naming of the package. When set to `false`, the package will be unequivocally named with the commits' SHA of the `wazuh-indexer`, `wazuh-indexer-plugins`, `wazuh-indexer-reporting`, `wazuh-indexer-security-analytics`, `wazuh-indexer-notifications` and `wazuh-indexer-alerting` repositories, in that order. For example: `wazuh-indexer_<version>-<revision>_x86_64_aff30960363-846f143-494d125-9c0c1fe.rpm`.
+> The `STAGE` option defines the naming of the package. When set to `false`, the package will be unequivocally named with the commits' SHA of the `wazuh-indexer`, `wazuh-indexer-plugins`, `wazuh-indexer-reporting`, `wazuh-indexer-security-analytics`, `wazuh-indexer-notifications`, `wazuh-indexer-alerting` and `wazuh-indexer-security` repositories, in that order. For example: `wazuh-indexer_<version>-<revision>_x86_64_aff30960363-846f143-494d125-9c0c1fe.rpm`.
 
 ## Building wazuh-indexer Docker images
 

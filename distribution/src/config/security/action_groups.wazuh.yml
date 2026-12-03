@@ -8,24 +8,35 @@ plugin:content_manager/integration/create:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/integration/create'
+    - 'cluster:admin/wazuh/securityanalytics/logtype/write'
+    - 'cluster:admin/opensearch/securityanalytics/logtype/write'
+    - 'indices:data/write/bulk'
   type: "cluster"
-  description: "Create a content manager integration resource"
+  description: "Create a content manager integration resource, including its Security Analytics log type"
 
 plugin:content_manager/integration/update:
   reserved: true
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/integration/update'
+    - 'cluster:admin/wazuh/securityanalytics/logtype/write'
+    - 'cluster:admin/opensearch/securityanalytics/logtype/write'
+    - 'cluster:admin/wazuh/securityanalytics/detector/set_enabled'
+    - 'cluster:admin/opensearch/securityanalytics/detector/write'
+    - 'indices:data/write/bulk'
   type: "cluster"
-  description: "Update a content manager integration resource"
+  description: "Update a content manager integration resource, including its Security Analytics log type or, for a Standard integration, its detector"
 
 plugin:content_manager/integration/delete:
   reserved: true
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/integration/delete'
+    - 'cluster:admin/wazuh/securityanalytics/logtype/delete'
+    - 'cluster:admin/opensearch/securityanalytics/logtype/delete'
+    - 'indices:data/write/bulk'
   type: "cluster"
-  description: "Delete a content manager integration resource"
+  description: "Delete a content manager integration resource, including its Security Analytics log type"
 
 plugin:content_manager/integration/*:
   reserved: true
@@ -42,6 +53,7 @@ plugin:content_manager/decoder/create:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/decoder/create'
+    - 'indices:data/write/bulk'
   type: "cluster"
   description: "Create a content manager decoder resource"
 
@@ -50,6 +62,7 @@ plugin:content_manager/decoder/update:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/decoder/update'
+    - 'indices:data/write/bulk'
   type: "cluster"
   description: "Update a content manager decoder resource"
 
@@ -58,6 +71,7 @@ plugin:content_manager/decoder/delete:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/decoder/delete'
+    - 'indices:data/write/bulk'
   type: "cluster"
   description: "Delete a content manager decoder resource"
 
@@ -76,24 +90,35 @@ plugin:content_manager/rule/create:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/rule/create'
+    - 'cluster:admin/wazuh/securityanalytics/rule/custom/write'
+    - 'cluster:admin/opensearch/securityanalytics/rule/write'
+    - 'indices:data/write/bulk'
   type: "cluster"
-  description: "Create a content manager rule resource"
+  description: "Create a content manager rule resource, including its Security Analytics rule"
 
 plugin:content_manager/rule/update:
   reserved: true
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/rule/update'
+    - 'cluster:admin/wazuh/securityanalytics/rule/custom/write'
+    - 'cluster:admin/opensearch/securityanalytics/rule/write'
+    - 'indices:data/write/bulk'
   type: "cluster"
-  description: "Update a content manager rule resource"
+  description: "Update a content manager rule resource, including its Security Analytics rule"
 
 plugin:content_manager/rule/delete:
   reserved: true
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/rule/delete'
+    - 'cluster:admin/wazuh/securityanalytics/rule/custom/delete'
+    - 'cluster:admin/opensearch/securityanalytics/rule/delete'
+    - 'indices:data/write/bulk'
+    - 'indices:data/read/scroll'
+    - 'indices:data/read/scroll/clear'
   type: "cluster"
-  description: "Delete a content manager rule resource"
+  description: "Delete a content manager rule resource, including its Security Analytics rule"
 
 plugin:content_manager/rule/*:
   reserved: true
@@ -110,6 +135,7 @@ plugin:content_manager/kvdb/create:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/kvdb/create'
+    - 'indices:data/write/bulk'
   type: "cluster"
   description: "Create a content manager KVDB resource"
 
@@ -118,6 +144,7 @@ plugin:content_manager/kvdb/update:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/kvdb/update'
+    - 'indices:data/write/bulk'
   type: "cluster"
   description: "Update a content manager KVDB resource"
 
@@ -126,6 +153,7 @@ plugin:content_manager/kvdb/delete:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/kvdb/delete'
+    - 'indices:data/write/bulk'
   type: "cluster"
   description: "Delete a content manager KVDB resource"
 
@@ -144,6 +172,7 @@ plugin:content_manager/filter/create:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/filter/create'
+    - 'indices:data/write/bulk'
   type: "cluster"
   description: "Create a content manager filter resource"
 
@@ -152,6 +181,7 @@ plugin:content_manager/filter/update:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/filter/update'
+    - 'indices:data/write/bulk'
   type: "cluster"
   description: "Update a content manager filter resource"
 
@@ -160,6 +190,7 @@ plugin:content_manager/filter/delete:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/filter/delete'
+    - 'indices:data/write/bulk'
   type: "cluster"
   description: "Delete a content manager filter resource"
 
@@ -253,8 +284,20 @@ plugin:content_manager/promote/post:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/promote/create'
+    - 'cluster:admin/wazuh/securityanalytics/rule/custom/write'
+    - 'cluster:admin/opensearch/securityanalytics/rule/write'
+    - 'cluster:admin/wazuh/securityanalytics/rule/custom/delete'
+    - 'cluster:admin/opensearch/securityanalytics/rule/delete'
+    - 'cluster:admin/wazuh/securityanalytics/logtype/write'
+    - 'cluster:admin/opensearch/securityanalytics/logtype/write'
+    - 'cluster:admin/wazuh/securityanalytics/logtype/delete'
+    - 'cluster:admin/opensearch/securityanalytics/logtype/delete'
+    - 'cluster:admin/opensearch/securityanalytics/detector/write'
+    - 'indices:data/write/bulk'
+    - 'indices:data/read/scroll'
+    - 'indices:data/read/scroll/clear'
   type: "cluster"
-  description: "Execute a space promotion"
+  description: "Execute a space promotion, including the Security Analytics rules and log types it changes"
 
 plugin:content_manager/promote/*:
   reserved: true
@@ -286,6 +329,7 @@ plugin:content_manager/policy/update:
   hidden: false
   allowed_actions:
     - 'cluster:admin/content_manager/policy/update'
+    - 'indices:data/write/bulk'
   type: "cluster"
   description: "Update the draft policy"
 

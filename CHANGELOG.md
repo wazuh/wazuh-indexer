@@ -59,5 +59,6 @@
 |-------|---------|
 | [#1532](https://github.com/wazuh/wazuh-indexer/issues/1532) | Fix the ownership and permissions of `/etc/default/wazuh-indexer` in DEB packages |
 | [#1951](https://github.com/wazuh/wazuh-indexer/issues/1951) | Fix the `wazuh-indexer` user and group left behind when the package is purged, and hand the files it keeps over to root |
+| [#2210](https://github.com/wazuh/wazuh-indexer/pull/2210) | Fix the order of the RPM package changelog so the 5.0.0 entry comes before 4.14.12 |
 
 ## Prior versions

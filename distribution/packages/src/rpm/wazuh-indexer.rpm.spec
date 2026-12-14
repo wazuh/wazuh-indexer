@@ -99,8 +99,8 @@ mkdir -p %{buildroot}%{certs_dir}
 # Install directories/files
 cp -a etc usr var %{buildroot}
 chmod 0755 %{buildroot}%{product_dir}/bin/*
-if [ -d %{buildroot}%{product_dir}/plugins/opensearch-security ]; then
-    chmod 0755 %{buildroot}%{product_dir}/plugins/opensearch-security/tools/*
+if [ -d %{buildroot}%{product_dir}/plugins/wazuh-indexer-security ]; then
+    chmod 0755 %{buildroot}%{product_dir}/plugins/wazuh-indexer-security/tools/*
 fi
 
 # Pre-populate the folders to ensure rpm build success even without all plugins
@@ -137,14 +137,14 @@ set -- "$@" "%{_sysconfdir}/sysconfig/%{name}"
 set -- "$@" "%{config_dir}/log4j2.properties"
 set -- "$@" "%{config_dir}/jvm.options"
 set -- "$@" "%{config_dir}/opensearch.yml"
-set -- "$@" "%{config_dir}/opensearch-security/.*"
+set -- "$@" "%{config_dir}/wazuh-indexer-security/.*"
 set -- "$@" "%%dir %{data_dir}"
 set -- "$@" "%%dir %{repo_dir}"
 set -- "$@" "%%dir %{log_dir}"
 set -- "$@" "%%dir %{certs_dir}"
 set -- "$@" "%%dir %{snapshots_dir}"
 set -- "$@" "%{product_dir}/VERSION.json"
-set -- "$@" "%{product_dir}/plugins/opensearch-security/tools/.*\.sh"
+set -- "$@" "%{product_dir}/plugins/wazuh-indexer-security/tools/.*\.sh"
 set -- "$@" "%{product_dir}/tools/.*\.sh"
 set -- "$@" "%%dir %{product_dir}/engine"
 set -- "$@" "%%dir %{product_dir}/engine/.*"
@@ -561,17 +561,17 @@ if [ $1 -eq 0 ]; then
     # carry credential material for a package that is no longer installed. There
     # is nothing to recover from them: the digests are meaningless without the
     # cluster they were uploaded to.
-    rm -f %{config_dir}/opensearch-security/internal_users.yml.rpmsave \
+    rm -f %{config_dir}/wazuh-indexer-security/internal_users.yml.rpmsave \
           %{config_dir}/opensearch.yml.rpmsave
 
     # %post creates the tmp directory, so it is not in the file list and rpm
     # would leave it. The package's directories themselves only go if nothing
     # else is left in them: indexed data is never deleted here. rpm could not
-    # remove opensearch-security/ while the .rpmsave deleted above was still in
+    # remove wazuh-indexer-security/ while the .rpmsave deleted above was still in
     # it, nor the product directory while the engine's runtime files deleted at
     # the top were, so they go here too.
     rm -rf %{data_dir}/tmp
-    rmdir %{config_dir}/opensearch-security %{config_dir} %{product_dir} %{data_dir} %{log_dir} > /dev/null 2>&1 || true
+    rmdir %{config_dir}/wazuh-indexer-security %{config_dir} %{product_dir} %{data_dir} %{log_dir} > /dev/null 2>&1 || true
 
     # The package manages its own directories and nothing else. Hand every file
     # the service account owns in them over to root before the account goes:
@@ -687,7 +687,7 @@ exit 0
 %config(noreplace) %attr(0640, root, %{name}) %{config_dir}/log4j2.properties
 %config(noreplace) %attr(0640, root, %{name}) %{config_dir}/jvm.options
 %config(noreplace) %attr(0640, root, %{name}) %{config_dir}/opensearch.yml
-%config(noreplace) %attr(0640, root, %{name}) %{config_dir}/opensearch-security/*
+%config(noreplace) %attr(0640, root, %{name}) %{config_dir}/wazuh-indexer-security/*
 
 %if %reportsscheduler_plugin
 %config(noreplace) %attr(0640, root, %{name}) %{config_dir}/opensearch-reports-scheduler/reports-scheduler.yml
@@ -719,7 +719,7 @@ exit 0
 
 # Files that need other permissions
 %attr(440, root, %{name}) %{product_dir}/VERSION.json
-%attr(750, root, %{name}) %{product_dir}/plugins/opensearch-security/tools/*.sh
+%attr(750, root, %{name}) %{product_dir}/plugins/wazuh-indexer-security/tools/*.sh
 %attr(750, root, %{name}) %{product_dir}/tools/*.sh
 %attr(750, root, %{name}) %{product_dir}/bin/*
 %attr(750, root, %{name}) %{product_dir}/jdk/bin/*
@@ -736,12 +736,12 @@ exit 0
 %changelog
 * Wed Dec 16 2026 support <info@wazuh.com> - 4.14.13
 - More info: https://documentation.wazuh.com/current/release-notes/release-4-14-13.html
+* Thu Dec 10 2026 support <info@wazuh.com> - 4.14.12
+- More info: https://documentation.wazuh.com/current/release-notes/release-4-14-12.html
 * Wed Dec 02 2026 support <info@wazuh.com> - 5.1.0
 - More info: https://documentation.wazuh.com/current/release-notes/release-5-1-0.html
 * Wed Dec 02 2026 support <info@wazuh.com> - 5.0.1
 - More info: https://documentation.wazuh.com/current/release-notes/release-5-0-1.html
-* Wed Dec 02 2026 support <info@wazuh.com> - 4.14.12
-- More info: https://documentation.wazuh.com/current/release-notes/release-4-14-12.html
 * Wed Nov 25 2026 support <info@wazuh.com> - 5.0.0
 - More info: https://documentation.wazuh.com/current/release-notes/release-5-0-0.html
 * Wed Nov 25 2026 support <info@wazuh.com> - 4.14.11

@@ -74,8 +74,8 @@ fi
 # Files that need other permissions
 chmod -c 440 "${buildroot}${product_dir}/VERSION.json"
 chmod -c 750 "${buildroot}${certs_dir}"
-if [ -d "${buildroot}${product_dir}/plugins/opensearch-security" ]; then
-	chmod -c 0750 "${buildroot}${product_dir}"/plugins/opensearch-security/tools/*.sh
+if [ -d "${buildroot}${product_dir}/plugins/wazuh-indexer-security" ]; then
+	chmod -c 0750 "${buildroot}${product_dir}"/plugins/wazuh-indexer-security/tools/*.sh
 fi
 
 binary_files=()

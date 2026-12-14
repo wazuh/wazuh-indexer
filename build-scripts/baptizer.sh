@@ -15,6 +15,7 @@ function usage() {
     echo -e "-s SECURITY_HASH\t[Optional] Commit hash from the wazuh-indexer-security-analytics repository"
     echo -e "-n NOTIFICATIONS_HASH\t[Optional] Commit hash from the wazuh-indexer-notifications repository"
     echo -e "-t ALERTING_HASH\t[Optional] Commit hash from the wazuh-indexer-alerting repository"
+    echo -e "-u SECURITY_PLUGIN_HASH\t[Optional] Commit hash from the wazuh-indexer-security repository"
     echo -e "-m MIN\t[Optional] Use naming convention for minimal packages, default is 'false'."
     echo -e "-x RELEASE\t[Optional] Use release naming convention, default is 'false'."
     echo -e "-h help"
@@ -25,7 +26,7 @@ function usage() {
 # ====
 function parse_args() {
 
-    while getopts ":hp:a:d:r:l:e:s:n:t:mx" arg; do
+    while getopts ":hp:a:d:r:l:e:s:n:t:u:mx" arg; do
         case $arg in
         h)
             usage
@@ -58,6 +59,9 @@ function parse_args() {
             ;;
         t)
             ALERTING_HASH=$OPTARG
+            ;;
+        u)
+            SECURITY_PLUGIN_HASH=$OPTARG
             ;;
         m)
             IS_MIN=true
@@ -150,8 +154,8 @@ function get_devel_name() {
         PREFIX="$PREFIX"-min
     fi
     # Generate composed commit hash
-    if [ -n "$PLUGINS_HASH" ] && [ -n "$REPORTING_HASH" ] && [ -n "$SECURITY_HASH" ] && [ -n "$NOTIFICATIONS_HASH" ] && [ -n "$ALERTING_HASH" ]; then
-        COMMIT_HASH="$GIT_COMMIT"-"$PLUGINS_HASH"-"$REPORTING_HASH"-"$SECURITY_HASH"-"$NOTIFICATIONS_HASH"-"$ALERTING_HASH"
+    if [ -n "$PLUGINS_HASH" ] && [ -n "$REPORTING_HASH" ] && [ -n "$SECURITY_HASH" ] && [ -n "$NOTIFICATIONS_HASH" ] && [ -n "$ALERTING_HASH" ] && [ -n "$SECURITY_PLUGIN_HASH" ]; then
+        COMMIT_HASH="$GIT_COMMIT"-"$PLUGINS_HASH"-"$REPORTING_HASH"-"$SECURITY_HASH"-"$NOTIFICATIONS_HASH"-"$ALERTING_HASH"-"$SECURITY_PLUGIN_HASH"
     fi
     PACKAGE_NAME="$PREFIX"_"$VERSION"-"$REVISION"_"$SUFFIX"_"$COMMIT_HASH"."$EXT"
 }

@@ -50,10 +50,13 @@ echo "$out"
 if [ "$rc" -eq 0 ]; then
     echo "ERROR: upgrade unexpectedly succeeded" >&2; exit 1
 fi
-if ! echo "$out" | grep -qF "Upgrade from Wazuh indexer versions prior to 5.x is not supported"; then
+# Search the captured output with here-strings, not `echo "$out" | grep -q`: grep -q exits on the
+# first match, which can kill the echo with SIGPIPE before it writes the rest, and pipefail then
+# fails the check although the banner is there.
+if ! grep -qF "Upgrade from Wazuh indexer versions prior to 5.x is not supported" <<< "$out"; then
     echo "ERROR: expected block banner not found in output" >&2; exit 1
 fi
-if ! echo "$out" | grep -qF "Detected installed version:"; then
+if ! grep -qF "Detected installed version:" <<< "$out"; then
     echo "ERROR: expected block banner not found in output" >&2; exit 1
 fi
 

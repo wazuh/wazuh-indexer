@@ -8,7 +8,14 @@
 # Usage: indexer_node_install.sh [version]
 #
 # Arguments:
-# - version        [required] The version of Wazuh to install (e.g., 4.11.1).
+# - version        [required] The version of Wazuh to install (e.g., 5.0.0 or 4.14.12).
+#
+# A 5.x or later release is installed from https://packages.wazuh.com/production/<major>.x/
+# as a single node the way its installation guide describes: the package creates the
+# root CA, the node and admin certificates and the passwords itself, and ships a working
+# single-node opensearch.yml, so nothing is downloaded or written besides the package.
+# A 4.x release is installed from https://packages.wazuh.com/4.x/ with the certificates
+# tool of https://packages.wazuh.com/<major>.<minor>/ and the opensearch.yml below.
 #
 # Note: Ensure that you have the necessary permissions to execute this script,
 #       and that you have `curl` installed on your system.
@@ -36,14 +43,20 @@ if ! [[ "$MINOR_VERSION" =~ ^[0-9]+$ ]]; then
   exit 1
 fi
 
-VERSION_SERIES="${MAJOR_VERSION}.x"
-
-retry 3 5 curl -sO --connect-timeout 10 --max-time 120 https://packages.wazuh.com/$MAJOR_VERSION.$MINOR_VERSION/wazuh-certs-tool.sh
-retry 3 5 curl -sO --connect-timeout 10 --max-time 120 https://packages.wazuh.com/$MAJOR_VERSION.$MINOR_VERSION/config.yml
+if [ "$MAJOR_VERSION" -ge 5 ]; then
+    REPOSITORY_URL="https://packages.wazuh.com/production/${MAJOR_VERSION}.x"
+else
+    REPOSITORY_URL="https://packages.wazuh.com/${MAJOR_VERSION}.x"
+fi
 
 # =====
-# Write to config.yml
+# 4.x: create the certificates with the certificates tool of the release
 # =====
+if [ "$MAJOR_VERSION" -lt 5 ]; then
+
+# -f: without it an error page is saved as the tool and the failure shows only when it runs.
+retry 3 5 curl -fsSL --connect-timeout 10 --max-time 120 -o wazuh-certs-tool.sh https://packages.wazuh.com/$MAJOR_VERSION.$MINOR_VERSION/wazuh-certs-tool.sh
+retry 3 5 curl -fsSL --connect-timeout 10 --max-time 120 -o config.yml https://packages.wazuh.com/$MAJOR_VERSION.$MINOR_VERSION/config.yml
 
 cat << EOF > config.yml
 nodes:
@@ -62,11 +75,16 @@ EOF
 bash ./wazuh-certs-tool.sh -A
 tar -cvf ./wazuh-certificates.tar -C ./wazuh-certificates/ .
 
+fi
+
+# =====
+# Install the package
+# =====
 if command -v apt-get &> /dev/null; then
     retry 3 10 apt-get install -y debconf adduser procps
     retry 3 10 apt-get install -y gnupg apt-transport-https
     retry 3 5 bash -c 'set -o pipefail; curl -fsSL --connect-timeout 10 --max-time 60 https://packages.wazuh.com/key/GPG-KEY-WAZUH | gpg --no-default-keyring --keyring gnupg-ring:/usr/share/keyrings/wazuh.gpg --import && chmod 644 /usr/share/keyrings/wazuh.gpg'
-    echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/${VERSION_SERIES}/apt/ stable main" | tee -a /etc/apt/sources.list.d/wazuh.list
+    echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] ${REPOSITORY_URL}/apt/ stable main" | tee -a /etc/apt/sources.list.d/wazuh.list
     retry 3 10 apt-get update
     retry 3 10 apt-get -y install wazuh-indexer=$1-1
 else
@@ -75,15 +93,18 @@ else
   fi
 
   retry 3 5 rpm --import https://packages.wazuh.com/key/GPG-KEY-WAZUH
-  echo -e '[wazuh]\ngpgcheck=1\ngpgkey=https://packages.wazuh.com/key/GPG-KEY-WAZUH\nenabled=1\nname=EL-$releasever - Wazuh\nbaseurl=https://packages.wazuh.com/'"$VERSION_SERIES"'/yum/\nprotect=1' | tee /etc/yum.repos.d/wazuh.repo
+  echo -e '[wazuh]\ngpgcheck=1\ngpgkey=https://packages.wazuh.com/key/GPG-KEY-WAZUH\nenabled=1\nname=EL-$releasever - Wazuh\nbaseurl='"$REPOSITORY_URL"'/yum/\nprotect=1' | tee /etc/yum.repos.d/wazuh.repo
 
   retry 3 10 yum -y install wazuh-indexer-$1-1
 
 fi
 
-# ======
-# Write to /etc/wazuh-indexer/opensearch.yml
-# ======
+# =====
+# 4.x: write opensearch.yml and deploy the certificates. A 5.x package ships a working
+# single-node opensearch.yml and its own certificates, which its start-up checks expect.
+# =====
+if [ "$MAJOR_VERSION" -lt 5 ]; then
+
 cat << EOF > /etc/wazuh-indexer/opensearch.yml
 network.host: "127.0.0.1"
 node.name: "node-1"
@@ -160,6 +181,8 @@ mv /etc/wazuh-indexer/certs/node-1-key.pem /etc/wazuh-indexer/certs/indexer-key.
 chmod 500 /etc/wazuh-indexer/certs
 chmod 400 /etc/wazuh-indexer/certs/*
 chown -R wazuh-indexer:wazuh-indexer /etc/wazuh-indexer/certs
+
+fi
 
 # =====
 # Reload systemd daemon and start the service

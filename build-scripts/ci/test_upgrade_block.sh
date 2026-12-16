@@ -6,7 +6,7 @@
 # Required env:
 #   PACKAGE_MANAGER   — "rpm" or "deb"
 #   PACKAGE_NAME      — filename of the 5.x package under /artifacts/dist/
-#   PREVIOUS_VERSION  — the 4.x version to install first (passed to indexer_node_install.sh)
+#   PREVIOUS_VERSION  — the 4.x version to install first, from https://packages.wazuh.com/4.x/
 
 set -euo pipefail
 
@@ -14,7 +14,29 @@ set -euo pipefail
 : "${PACKAGE_NAME:?PACKAGE_NAME is required}"
 : "${PREVIOUS_VERSION:?PREVIOUS_VERSION is required}"
 
-bash /build-scripts/indexer_node_install.sh "$PREVIOUS_VERSION"
+source "$(dirname "$0")/../lib/retry.sh"
+
+# The 4.x package is only installed, not configured or started: the block is checked by the
+# package manager and the 5.x package's pre-install script, which only read the installed version.
+case "$PACKAGE_MANAGER" in
+    rpm)
+        retry 3 5 rpm --import https://packages.wazuh.com/key/GPG-KEY-WAZUH
+        echo -e '[wazuh]\ngpgcheck=1\ngpgkey=https://packages.wazuh.com/key/GPG-KEY-WAZUH\nenabled=1\nname=EL-$releasever - Wazuh\nbaseurl=https://packages.wazuh.com/4.x/yum/\nprotect=1' | tee /etc/yum.repos.d/wazuh.repo
+        retry 3 10 yum -y install "wazuh-indexer-${PREVIOUS_VERSION}-1"
+        ;;
+    deb)
+        export DEBIAN_FRONTEND=noninteractive
+        retry 3 10 apt-get install -y debconf adduser procps gnupg apt-transport-https
+        retry 3 5 bash -c 'set -o pipefail; curl -fsSL --connect-timeout 10 --max-time 60 https://packages.wazuh.com/key/GPG-KEY-WAZUH | gpg --no-default-keyring --keyring gnupg-ring:/usr/share/keyrings/wazuh.gpg --import && chmod 644 /usr/share/keyrings/wazuh.gpg'
+        echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main" | tee -a /etc/apt/sources.list.d/wazuh.list
+        retry 3 10 apt-get update
+        retry 3 10 apt-get -y install "wazuh-indexer=${PREVIOUS_VERSION}-1"
+        ;;
+    *)
+        echo "ERROR: unknown PACKAGE_MANAGER '${PACKAGE_MANAGER}' — expected 'rpm' or 'deb'" >&2
+        exit 1
+        ;;
+esac
 
 case "$PACKAGE_MANAGER" in
     rpm)

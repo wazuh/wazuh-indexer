@@ -421,3 +421,35 @@ plugin:wazuh/ai_assistant/session/write:
     - 'cluster:admin/ai_assistant/session/write'
   type: "cluster"
   description: "Create, update and delete the caller's own AI assistant sessions"
+
+# Case management action groups.
+# PUT /_plugins/_security_analytics/findings/_update has no permission of its
+# own: it runs a bulk of partial updates as the user who called it, and the
+# dashboard removes a case with a scripted update of the document. A role grants
+# plugin:wazuh/case/write in its cluster permissions and
+# plugin:wazuh/case/documents/write, together with read, on the findings and
+# state indices whose cases its users manage.
+#
+# indices:admin/mapping/put is left out on purpose: it would let the user add
+# any field to the strict mapping of the state indices. The state templates map
+# every wazuh.case field. The findings templates map them through dynamic
+# templates, so the first value of a case field in a backing index still needs
+# it there.
+
+plugin:wazuh/case/write:
+  reserved: true
+  hidden: false
+  allowed_actions:
+    - 'indices:data/write/bulk'
+  type: "cluster"
+  description: "Run the bulk that sets, changes or removes a case on a finding or state document; pair it with plugin:wazuh/case/documents/write on the indices"
+
+plugin:wazuh/case/documents/write:
+  reserved: true
+  hidden: false
+  allowed_actions:
+    - 'indices:data/write/index'
+    - 'indices:data/write/update*'
+    - 'indices:data/write/bulk*'
+  type: "index"
+  description: "Set, change or remove the case of a finding or state document. Also allows rewriting any other field of the document, but not deleting documents or changing the mapping"

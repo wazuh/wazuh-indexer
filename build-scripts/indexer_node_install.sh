@@ -1,6 +1,9 @@
 #!/bin/bash
 
-# This script downloads and sets up a Wazuh indexer node.
+# This script installs and starts a single Wazuh indexer node of a 5.x or later release, the
+# way its installation guide describes: the package creates the root CA, the node and admin
+# certificates and the passwords itself, and ships a working single-node opensearch.yml, so
+# nothing is downloaded or written besides the package.
 #
 # For additional information, please refer to the Wazuh documentation:
 #   - https://documentation.wazuh.com/current/installation-guide/wazuh-indexer/index.html
@@ -8,7 +11,7 @@
 # Usage: indexer_node_install.sh [version]
 #
 # Arguments:
-# - version        [required] The version of Wazuh to install (e.g., 4.11.1).
+# - version        [required] The version of Wazuh to install (e.g., 5.0.0). Must be 5.0.0 or later.
 #
 # Note: Ensure that you have the necessary permissions to execute this script,
 #       and that you have `curl` installed on your system.
@@ -24,49 +27,27 @@ source "${SCRIPT_DIR}/lib/retry.sh"
 
 VERSION="$1"
 MAJOR_VERSION=$(printf '%s' "$VERSION" | sed -E 's/^v?([0-9]+).*/\1/')
-MINOR_VERSION=$(printf '%s' "$VERSION" | sed -E 's/^[0-9]+\.([0-9]+)\.[0-9]+/\1/')
 
 if ! [[ "$MAJOR_VERSION" =~ ^[0-9]+$ ]]; then
   echo "Error: Unable to extract major version from '$VERSION'."
   exit 1
 fi
 
-if ! [[ "$MINOR_VERSION" =~ ^[0-9]+$ ]]; then
-  echo "Error: Unable to extract minor version from '$VERSION'."
+if [ "$MAJOR_VERSION" -lt 5 ]; then
+  echo "Error: '$VERSION' is not supported. This script installs 5.0.0 or later."
   exit 1
 fi
 
-VERSION_SERIES="${MAJOR_VERSION}.x"
-
-retry 3 5 curl -sO --connect-timeout 10 --max-time 120 https://packages.wazuh.com/$MAJOR_VERSION.$MINOR_VERSION/wazuh-certs-tool.sh
-retry 3 5 curl -sO --connect-timeout 10 --max-time 120 https://packages.wazuh.com/$MAJOR_VERSION.$MINOR_VERSION/config.yml
+REPOSITORY_URL="https://packages.wazuh.com/production/${MAJOR_VERSION}.x"
 
 # =====
-# Write to config.yml
+# Install the package
 # =====
-
-cat << EOF > config.yml
-nodes:
-  indexer:
-    - name: node-1
-      ip: "127.0.0.1"
-  server:
-    - name: wazuh-1
-      ip: "127.0.0.1"
-  dashboard:
-    - name: dashboard
-      ip: "127.0.0.1"
-EOF
-
-
-bash ./wazuh-certs-tool.sh -A
-tar -cvf ./wazuh-certificates.tar -C ./wazuh-certificates/ .
-
 if command -v apt-get &> /dev/null; then
     retry 3 10 apt-get install -y debconf adduser procps
     retry 3 10 apt-get install -y gnupg apt-transport-https
     retry 3 5 bash -c 'set -o pipefail; curl -fsSL --connect-timeout 10 --max-time 60 https://packages.wazuh.com/key/GPG-KEY-WAZUH | gpg --no-default-keyring --keyring gnupg-ring:/usr/share/keyrings/wazuh.gpg --import && chmod 644 /usr/share/keyrings/wazuh.gpg'
-    echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/${VERSION_SERIES}/apt/ stable main" | tee -a /etc/apt/sources.list.d/wazuh.list
+    echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] ${REPOSITORY_URL}/apt/ stable main" | tee -a /etc/apt/sources.list.d/wazuh.list
     retry 3 10 apt-get update
     retry 3 10 apt-get -y install wazuh-indexer=$1-1
 else
@@ -75,91 +56,11 @@ else
   fi
 
   retry 3 5 rpm --import https://packages.wazuh.com/key/GPG-KEY-WAZUH
-  echo -e '[wazuh]\ngpgcheck=1\ngpgkey=https://packages.wazuh.com/key/GPG-KEY-WAZUH\nenabled=1\nname=EL-$releasever - Wazuh\nbaseurl=https://packages.wazuh.com/'"$VERSION_SERIES"'/yum/\nprotect=1' | tee /etc/yum.repos.d/wazuh.repo
+  echo -e '[wazuh]\ngpgcheck=1\ngpgkey=https://packages.wazuh.com/key/GPG-KEY-WAZUH\nenabled=1\nname=EL-$releasever - Wazuh\nbaseurl='"$REPOSITORY_URL"'/yum/\nprotect=1' | tee /etc/yum.repos.d/wazuh.repo
 
   retry 3 10 yum -y install wazuh-indexer-$1-1
 
 fi
-
-# ======
-# Write to /etc/wazuh-indexer/opensearch.yml
-# ======
-cat << EOF > /etc/wazuh-indexer/opensearch.yml
-network.host: "127.0.0.1"
-node.name: "node-1"
-cluster.initial_cluster_manager_nodes:
-  - "node-1"
-cluster.name: "wazuh-cluster"
-discovery.seed_hosts:
-  - "127.0.0.1"
-node.max_local_storage_nodes: "3"
-path.data: /var/lib/wazuh-indexer
-path.logs: /var/log/wazuh-indexer
-
-plugins.security.ssl.http.pemcert_filepath: /etc/wazuh-indexer/certs/indexer.pem
-plugins.security.ssl.http.pemkey_filepath: /etc/wazuh-indexer/certs/indexer-key.pem
-plugins.security.ssl.http.pemtrustedcas_filepath: /etc/wazuh-indexer/certs/root-ca.pem
-plugins.security.ssl.transport.pemcert_filepath: /etc/wazuh-indexer/certs/indexer.pem
-plugins.security.ssl.transport.pemkey_filepath: /etc/wazuh-indexer/certs/indexer-key.pem
-plugins.security.ssl.transport.pemtrustedcas_filepath: /etc/wazuh-indexer/certs/root-ca.pem
-plugins.security.ssl.http.enabled: true
-# AEAD suites only
-plugins.security.ssl.http.enabled_ciphers:
-- "TLS_AES_128_GCM_SHA256"
-- "TLS_AES_256_GCM_SHA384"
-- "TLS_CHACHA20_POLY1305_SHA256"
-- "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
-- "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"
-- "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256"
-- "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
-- "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384"
-- "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256"
-- "TLS_DHE_RSA_WITH_AES_128_GCM_SHA256"
-- "TLS_DHE_RSA_WITH_AES_256_GCM_SHA384"
-- "TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256"
-plugins.security.ssl.transport.enabled_ciphers:
-- "TLS_AES_128_GCM_SHA256"
-- "TLS_AES_256_GCM_SHA384"
-- "TLS_CHACHA20_POLY1305_SHA256"
-- "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
-- "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"
-- "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256"
-- "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"
-- "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384"
-- "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256"
-- "TLS_DHE_RSA_WITH_AES_128_GCM_SHA256"
-- "TLS_DHE_RSA_WITH_AES_256_GCM_SHA384"
-- "TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256"
-# resolve_hostname stays false on purpose: with true the certificate is verified against the reverse DNS name.
-transport.ssl.enforce_hostname_verification: true
-transport.ssl.resolve_hostname: false
-
-plugins.security.authcz.admin_dn:
-- "CN=admin,OU=Wazuh,O=Wazuh,L=California,C=US"
-plugins.security.check_snapshot_restore_write_privileges: true
-plugins.security.enable_snapshot_restore_privilege: true
-plugins.security.nodes_dn:
-- "CN=node-1,OU=Wazuh,O=Wazuh,L=California,C=US"
-plugins.security.restapi.roles_enabled:
-- "all_access"
-- "security_rest_api_access"
-
-plugins.security.system_indices.enabled: true
-plugins.security.system_indices.indices: [".opendistro-alerting-config", ".opendistro-alerting-alert*", ".opendistro-reports-*", ".opensearch-notifications-*", ".replication-metadata-store"]
-cluster.default_number_of_replicas: 0
-EOF
-
-# =====
-# Create the directory for certificates and set permissions
-# =====
-mkdir -p /etc/wazuh-indexer/certs
-tar -xf ./wazuh-certificates.tar -C /etc/wazuh-indexer/certs/ ./node-1.pem ./node-1-key.pem ./admin.pem ./admin-key.pem ./root-ca.pem
-# Differs from the install documentation replacing `mv -n` to just `mv` ensuring the files are always moved, even if they already exist.
-mv /etc/wazuh-indexer/certs/node-1.pem /etc/wazuh-indexer/certs/indexer.pem
-mv /etc/wazuh-indexer/certs/node-1-key.pem /etc/wazuh-indexer/certs/indexer-key.pem
-chmod 500 /etc/wazuh-indexer/certs
-chmod 400 /etc/wazuh-indexer/certs/*
-chown -R wazuh-indexer:wazuh-indexer /etc/wazuh-indexer/certs
 
 # =====
 # Reload systemd daemon and start the service

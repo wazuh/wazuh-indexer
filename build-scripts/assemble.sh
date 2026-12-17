@@ -362,8 +362,7 @@ function remove_unneeded_files() {
 # the build checks the layout they follow rather than the text they carry: a changed
 # upstream fails the build only when it brings back the shared /etc/wazuh model.
 
-# The version developed on `main`, whose wazuh-installation-assistant release
-# branch is not cut yet. Kept in lockstep with main's VERSION.json by
+# The version developed on `main`. Kept in lockstep with main's VERSION.json by
 # tools/repository_bumper.sh (--set-as-main), like the branch resolver mapping.
 ASSISTANT_MAIN_VERSION="5.1.0"
 

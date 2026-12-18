@@ -67,8 +67,8 @@ for i in "${config_files[@]}"; do
 done
 
 # Plugin-related files
-if [ -e "${buildroot}/${config_dir}/opensearch-reports-scheduler/reports-scheduler.yml" ]; then
-	chmod -c 640 "${buildroot}/${config_dir}/opensearch-reports-scheduler/reports-scheduler.yml"
+if [ -e "${buildroot}/${config_dir}/wazuh-indexer-reports-scheduler/reports-scheduler.yml" ]; then
+	chmod -c 640 "${buildroot}/${config_dir}/wazuh-indexer-reports-scheduler/reports-scheduler.yml"
 fi
 
 # Files that need other permissions

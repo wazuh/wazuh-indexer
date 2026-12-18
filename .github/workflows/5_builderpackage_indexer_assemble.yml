@@ -264,7 +264,14 @@ jobs:
             set -e
             command -v curl >/dev/null || dnf install -y -q curl
             bash /build-scripts/indexer_node_install.sh ${{ inputs.previous_version }}
+            # The update keeps an edited configuration file, and removes the empty
+            # opensearch-reports-scheduler directory that 5.0.0 packaged.
+            conf=/etc/wazuh-indexer/wazuh-indexer-reports-scheduler/reports-scheduler.yml
+            [ -f "$conf" ] || { echo "$conf is not in the previous release (unexpected)"; exit 1; }
+            echo "# Edited before the update" >> "$conf"
             yum localinstall "/artifacts/dist/${{ steps.package.outputs.name }}" -y
+            if grep -qx "# Edited before the update" "$conf"; then echo "reports-scheduler.yml edit kept (expected)"; else echo "reports-scheduler.yml edit lost (unexpected)"; exit 1; fi
+            if [ -e /etc/wazuh-indexer/opensearch-reports-scheduler ]; then echo "opensearch-reports-scheduler directory present (unexpected)"; exit 1; else echo "opensearch-reports-scheduler directory gone (expected)"; fi
             if systemctl is-active --quiet wazuh-indexer; then echo "Indexer running (expected)"; else echo "Indexer not running (unexpected)"; exit 1; fi
           '
 

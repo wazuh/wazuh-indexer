@@ -73,7 +73,7 @@ For more information, see: https://www.wazuh.com/
 
 %build
 
-%define reportsscheduler_plugin %( if [ -f %{_topdir}/etc/wazuh-indexer/opensearch-reports-scheduler/reports-scheduler.yml ]; then echo "1" ; else echo "0"; fi )
+%define reportsscheduler_plugin %( if [ -f %{_topdir}/etc/wazuh-indexer/wazuh-indexer-reports-scheduler/reports-scheduler.yml ]; then echo "1" ; else echo "0"; fi )
 
 # The setup plugin ships its configuration directory: setup.yml, a copy of each ISM policy for the
 # operator to edit, and a README. A package built without the plugin has none of them. If the plugin
@@ -102,9 +102,6 @@ chmod 0755 %{buildroot}%{product_dir}/bin/*
 if [ -d %{buildroot}%{product_dir}/plugins/wazuh-indexer-security ]; then
     chmod 0755 %{buildroot}%{product_dir}/plugins/wazuh-indexer-security/tools/*
 fi
-
-# Pre-populate the folders to ensure rpm build success even without all plugins
-mkdir -p %{buildroot}%{config_dir}/opensearch-reports-scheduler
 
 # Build a filelist to be included in the %files section
 echo '%defattr(640, root, %{name}, 750)' > filelist.txt
@@ -164,7 +161,7 @@ set -- "$@" "%{_prefix}/lib/tmpfiles.d/%{name}.conf"
 
 # Check if we are including the reports scheduler plugin
 if [ %reportsscheduler_plugin -eq 1 ]; then
-    set -- "$@" "%{config_dir}/opensearch-reports-scheduler/reports-scheduler.yml"
+    set -- "$@" "%{config_dir}/wazuh-indexer-reports-scheduler/reports-scheduler.yml"
 fi
 
 # The files of the setup plugin configuration that the operator edits are listed as configuration
@@ -690,7 +687,7 @@ exit 0
 %config(noreplace) %attr(0640, root, %{name}) %{config_dir}/wazuh-indexer-security/*
 
 %if %reportsscheduler_plugin
-%config(noreplace) %attr(0640, root, %{name}) %{config_dir}/opensearch-reports-scheduler/reports-scheduler.yml
+%config(noreplace) %attr(0640, root, %{name}) %{config_dir}/wazuh-indexer-reports-scheduler/reports-scheduler.yml
 %endif
 
 # Setup plugin configuration: an upgrade keeps a file the operator edited, and leaves the new

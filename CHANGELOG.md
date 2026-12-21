@@ -8,8 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 -
 
 ### Dependencies
-- Migrate to OpenSearch 2.19.7. [(#2135)](https://github.com/wazuh/wazuh-indexer/pull/2135)
-- Migrate to OpenSearch 2.19.8. [(#2174)](https://github.com/wazuh/wazuh-indexer/pull/2174)
+-
 
 ### Changed
 -
@@ -21,9 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 -
 
 ### Fixed
-- Apply the Java vector incubator module option on JDK 21 in `jvm.prod.options` [(#2229)](https://github.com/wazuh/wazuh-indexer/pull/2229)
+-
 
 ### Security
 -
 
-[Unreleased 4.10.x]: https://github.com/wazuh/wazuh-indexer/compare/v4.10.5...4.10.6
+[Unreleased 4.10.x]: https://github.com/wazuh/wazuh-indexer/compare/v4.10.6...4.10.7

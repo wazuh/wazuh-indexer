@@ -382,6 +382,16 @@ plugin:content_manager/policy/resources/get:
   type: "cluster"
   description: "List a space's resources"
 
+plugin:content_manager/effective_rule/get:
+  reserved: true
+  hidden: false
+  allowed_actions:
+    - 'cluster:monitor/content_manager/effective_rule/get'
+    - 'cluster:admin/wazuh/securityanalytics/rule/validate'
+    - 'cluster:admin/wazuh/securityanalytics/rule/get'
+  type: "cluster"
+  description: "Read a rule with the Sigma filters it runs with"
+
 plugin:wazuh/settings/write:
   reserved: true
   hidden: false

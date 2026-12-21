@@ -9,6 +9,7 @@
 
 | Issue | Comment |
 |-------|---------|
+| [#1926](https://github.com/wazuh/wazuh-indexer-plugins/issues/1926) | Remove `indices:data/write/bulk` from the Content Manager action groups that no longer run it |
 
 ### Removed
 

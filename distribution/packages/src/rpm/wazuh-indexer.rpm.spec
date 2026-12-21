@@ -276,6 +276,8 @@ exit 0
 %attr(750, %{name}, %{name}) %{product_dir}/performance-analyzer-rca/bin/*
 
 %changelog
+* Wed Mar 24 2027 support <info@wazuh.com> - 4.10.7
+- More info: https://documentation.wazuh.com/current/release-notes/release-4-10-7.html
 * Wed Dec 16 2026 support <info@wazuh.com> - 4.10.6
 - More info: https://documentation.wazuh.com/current/release-notes/release-4-10-6.html
 * Thu Sep 03 2026 support <info@wazuh.com> - 4.10.5

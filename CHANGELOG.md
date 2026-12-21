@@ -1,4 +1,4 @@
-## [v5.0.1]
+## [v5.0.4]
 
 ### Added
 
@@ -19,6 +19,6 @@
 
 | Issue | Comment |
 |-------|---------|
-| [#2221](https://github.com/wazuh/wazuh-indexer/issues/2221) | Fix the RPM package overwriting an edited `reports-scheduler.yml` on upgrade and deleting it on removal |
 
 ## Prior versions
+- [v5.0.0](https://github.com/wazuh/wazuh-indexer/blob/v5.0.0/CHANGELOG.md)

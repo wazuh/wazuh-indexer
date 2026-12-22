@@ -1,0 +1,178 @@
+run-name: Build the Wazuh Indexer builder image | ${{ inputs.id }}
+name: (5.x) Build builder image
+
+# Publishes the Docker image the package builds run in (wazuh/wazuh-indexer#2133).
+#
+# The image is identified by its content: the tag is a hash of the Dockerfile and
+# entrypoint.sh (build-scripts/ci/builder_image_tag.sh). If that tag already exists
+# in the registry nothing is built, so the image is rebuilt only when one of those
+# files changes. Each architecture is built natively and the two are merged into
+# one multi-arch tag.
+#
+# The apt packages are not pinned, so a tag reflects the apt state of its first
+# build. To pick up security updates, run this workflow with "force".
+
+env:
+  BUILDER_IMAGE_REPOSITORY: quay.io/wazuh/wazuh-indexer-builder
+
+permissions:
+  contents: read
+  id-token: write
+
+# This workflow runs when any of the following occur:
+# - Run manually
+# - Invoked from another workflow
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild and overwrite the image even if its tag already exists."
+        type: boolean
+        default: false
+      id:
+        description: "ID used to identify the workflow uniquely."
+        type: string
+        required: false
+  workflow_call:
+    inputs:
+      force:
+        type: boolean
+        default: false
+      id:
+        type: string
+        required: false
+    secrets:
+      QUAY_USERNAME:
+        required: true
+        description: "Quay.io username"
+      QUAY_TOKEN:
+        required: true
+        description: "Quay.io token"
+      CI_AWS_REGION:
+        required: true
+        description: "AWS region of the OIDC role used to pull the base image"
+      CI_OIDC_ROLE_ARN:
+        required: true
+        description: "AWS IAM OIDC role for authenticated pulls from ECR Public"
+    outputs:
+      image:
+        description: "Multi-arch image reference, repository and tag."
+        value: ${{ jobs.manifest.outputs.image }}
+      tag:
+        description: "Content tag of the image."
+        value: ${{ jobs.tag.outputs.tag }}
+
+# One run per tag at a time, never cancelled half-way: a push must complete.
+concurrency:
+  group: builder-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    timeout-minutes: 5
+    runs-on:
+      - codebuild-github-actions-codebuild-runner-indexer-amd-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compute the content tag
+        id: tag
+        run: echo "tag=$(bash build-scripts/ci/builder_image_tag.sh)" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: tag
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: amd
+          - architecture: arm64
+            runner: arm
+    runs-on:
+      - codebuild-github-actions-codebuild-runner-indexer-${{ matrix.runner }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve the image reference
+        run: echo "IMAGE=${BUILDER_IMAGE_REPOSITORY}:${{ needs.tag.outputs.tag }}-${{ matrix.architecture }}" >> "$GITHUB_ENV"
+
+      # TODO: remove once Docker daemon and Compose are baked into the runner image.
+      - name: Ensure Docker is available
+        run: bash build-scripts/ci/ensure_docker.sh
+
+      - name: Log in to Quay.io
+        env:
+          QUAY_USERNAME: ${{ secrets.QUAY_USERNAME }}
+          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
+        run: echo "${QUAY_TOKEN}" | docker login --username "${QUAY_USERNAME}" --password-stdin quay.io
+
+      - name: Check whether the image already exists
+        id: exists
+        run: |
+          if docker manifest inspect "${IMAGE}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::${IMAGE} already exists."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The base image comes from ECR Public. Its token is always issued in us-east-1,
+      # whatever the region of the role.
+      - name: Set up AWS CLI for ECR Public
+        if: steps.exists.outputs.exists != 'true' || inputs.force
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.CI_OIDC_ROLE_ARN }}
+          aws-region: ${{ secrets.CI_AWS_REGION }}
+
+      - name: Log in to ECR Public
+        if: steps.exists.outputs.exists != 'true' || inputs.force
+        run: |
+          aws ecr-public get-login-password --region us-east-1 \
+            | docker login --username AWS --password-stdin public.ecr.aws
+
+      - name: Build and push the image
+        if: steps.exists.outputs.exists != 'true' || inputs.force
+        run: |
+          docker build \
+            --file build-scripts/builder/Dockerfile \
+            --tag "${IMAGE}" \
+            .
+          docker push "${IMAGE}"
+
+  manifest:
+    needs: [tag, image]
+    timeout-minutes: 10
+    runs-on:
+      - codebuild-github-actions-codebuild-runner-indexer-amd-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      image: ${{ steps.manifest.outputs.image }}
+    steps:
+      - name: Resolve the image reference
+        run: echo "IMAGE=${BUILDER_IMAGE_REPOSITORY}:${{ needs.tag.outputs.tag }}" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Quay.io
+        env:
+          QUAY_USERNAME: ${{ secrets.QUAY_USERNAME }}
+          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
+        run: echo "${QUAY_TOKEN}" | docker login --username "${QUAY_USERNAME}" --password-stdin quay.io
+
+      # The tag is created from the two per-architecture images, only once both exist.
+      - name: Create the multi-arch tag
+        id: manifest
+        run: |
+          if [ "${{ inputs.force }}" != "true" ] && docker manifest inspect "${IMAGE}" >/dev/null 2>&1; then
+            echo "::notice::${IMAGE} already exists."
+          else
+            docker buildx imagetools create --tag "${IMAGE}" "${IMAGE}-amd64" "${IMAGE}-arm64"
+            echo "::notice::Published ${IMAGE}."
+          fi
+          echo "image=${IMAGE}" >> "$GITHUB_OUTPUT"

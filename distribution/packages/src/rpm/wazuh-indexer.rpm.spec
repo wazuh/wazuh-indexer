@@ -329,9 +329,9 @@ exit 0
 %ghost %attr(440, %{name}, %{name}) %{config_dir}/.was_active
 
 %changelog
-* Wed Dec 16 2026 support <info@wazuh.com> - 4.14.13
+* Wed Jan 13 2027 support <info@wazuh.com> - 4.14.13
 - More info: https://documentation.wazuh.com/current/release-notes/release-4-14-13.html
-* Thu Dec 10 2026 support <info@wazuh.com> - 4.14.12
+* Mon Dec 21 2026 support <info@wazuh.com> - 4.14.12
 - More info: https://documentation.wazuh.com/current/release-notes/release-4-14-12.html
 * Wed Nov 25 2026 support <info@wazuh.com> - 4.14.11
 - More info: https://documentation.wazuh.com/current/release-notes/release-4-14-11.html

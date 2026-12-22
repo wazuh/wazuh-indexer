@@ -79,6 +79,29 @@ scripts:
       version: product version (pack only).
     outputs:
       contract: contract.tar and contract.json (pack), or the contract files in the workspace (unpack).
+
+  - file: check_cti_api_url.sh
+    description: |
+      Checks that the CTI API the snapshots are downloaded from is the default
+      of the Content Manager (plugins.content_manager.cti.api), read from a
+      wazuh-indexer-plugins checkout or from artifacts/cti_api_url.txt. Without
+      a URL to check, prints the default. Used by both stages of the builder.
+    inputs:
+      plugins_checkout: root of a wazuh-indexer-plugins checkout (-p), or
+      file: file holding the default, one line (-f).
+      url: the URL to check (-u), optional. A trailing slash is ignored.
+    outputs:
+      result: an error naming both URLs on a mismatch, or the default when no URL is given.
+
+  - file: ci/resolve_cti_api_url.sh
+    description: |
+      CI only. Prints the CTI API URL of the run: the CTI_API_URL_PRO repository
+      variable when USE_PRODUCTION_CTI is true, CTI_API_URL_PRE otherwise. Fails
+      if the chosen variable is empty.
+    inputs:
+      USE_PRODUCTION_CTI: [true, false]
+    outputs:
+      url: the CTI API URL every build and package job of the run uses.
 ```
 
 ## Builder stages
@@ -87,8 +110,8 @@ The builder (`builder/builder.sh`) runs in two stages. `-b all`, the default, ru
 
 | Stage | Steps | Needs the engine |
 |---|---|---|
-| `build` | Clone the plugin repositories, build the plugins in order (common-utils first), copy their zips, record the commits, build the OpenSearch core | No |
-| `package` | Check the stage contract, set up the engine, download the CTI snapshots, name the core with `baptizer.sh -m`, run `assemble.sh` | Yes |
+| `build` | Clone the plugin repositories, record and check the CTI API URL, build the plugins in order (common-utils first), copy their zips, record the commits, build the OpenSearch core | No |
+| `package` | Check the stage contract, set up the engine, check the CTI API URL, download the CTI snapshots, name the core with `baptizer.sh -m`, run `assemble.sh` | Yes |
 
 ### Stage contract
 
@@ -100,6 +123,7 @@ The files that the `build` stage leaves and the `package` stage consumes. Paths 
 | `artifacts/core/wazuh-indexer-min*<suffix>*.<ext>` | 1, under its Gradle name | `build.sh` |
 | `plugins/workload-management/build/distributions/workload-management-<OpenSearch version>.zip` | 1 per internal plugin | `build.sh` |
 | `artifacts/commits.txt` | 1 | the `build` stage |
+| `artifacts/cti_api_url.txt` | 1 | the `build` stage |
 
 The core keeps its Gradle name until the `package` stage names it, so it does not depend on the plugin commits, the revision or the stage flag.
 
@@ -110,6 +134,8 @@ The core keeps its Gradle name until the `package` stage names it, so it does no
 ```
 
 The short sha is kept as `git rev-parse --short` produced it, since its length depends on the clone.
+
+`artifacts/cti_api_url.txt` records the default CTI API URL of the Content Manager being built (the default of `plugins.content_manager.cti.api`, read from the wazuh-indexer-plugins checkout), so that the `package` stage downloads the snapshots from the API the plugin talks to. Both stages run `check_cti_api_url.sh` against it: the `build` stage right after cloning, so a wrong choice fails before compiling, and the `package` stage before downloading. The URL to check comes from the `CTI_API_URL` environment variable; when it is empty, the recorded default is used. In CI, the `use_production_cti` input of the package workflow picks the URL from the `CTI_API_URL_PRE` or `CTI_API_URL_PRO` repository variable once per run (wazuh/wazuh-indexer#2199).
 
 The engine, the CTI snapshots and the upstream OpenSearch plugins are not part of the contract: the `package` stage gets them. The packaging files (`distribution/packages/src/`, `distribution/src/lib/`, `VERSION.json`, `build-scripts/`) come from the repository checkout of the job that assembles.
 

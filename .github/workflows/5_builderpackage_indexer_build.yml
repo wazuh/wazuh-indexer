@@ -52,6 +52,10 @@ on:
       security_plugin_ref:
         type: string
         required: true
+      cti_api_url:
+        description: "CTI API the snapshots are downloaded from; must be the Content Manager's default."
+        type: string
+        required: true
     secrets:
       AWS_INDEXER_ACTIONS_ROLE:
         required: true
@@ -94,6 +98,8 @@ jobs:
             | docker login --username AWS --password-stdin public.ecr.aws
 
       - name: Build the plugins and the OpenSearch core with the Docker builder
+        env:
+          CTI_API_URL: ${{ inputs.cti_api_url }}
         run: |
           cd build-scripts/builder
           bash ./builder.sh \

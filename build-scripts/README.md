@@ -84,6 +84,7 @@ bash builder.sh -b package -d deb -a x64 -R 1 -S true -e ./wazuh-engine-5.0.0-li
 - Both stages must get the same `-d`, `-a` and `-R`. `-S` is only used by `package`.
 - The plugin branches (`-p`, `-r`, `-s`, `-n`, `-t`, `-c`, `-u`) are only used by `build`.
 - The `package` stage checks that the stage contract is complete and fails listing what is missing. It also fails if the checked-out wazuh-indexer commit differs from the one the `build` stage recorded.
+- The CTI snapshots are downloaded from the API in the `CTI_API_URL` environment variable, which must be the default CTI API of the Content Manager in the wazuh-indexer-plugins branch being built (`plugins.content_manager.cti.api`): `build` fails before compiling otherwise, and `package` before downloading. When the variable is not set, the builder uses that default. In CI, the `use_production_cti` input of the package workflow selects the `CTI_API_URL_PRE` or `CTI_API_URL_PRO` repository variable.
 - `build` cleans `artifacts/dist`, `artifacts/tmp`, `artifacts/core` and the Gradle distribution outputs before compiling. `package` cleans `artifacts/dist` and `artifacts/tmp`.
 - The stage can also be set with the `BUILD_PHASE` environment variable when `-b` is not given.
 - The engine tarball must keep its name, `wazuh-engine-<version>-linux-<amd64|arm64>.tar.gz`: the assembly looks it up by that pattern.

@@ -43,6 +43,8 @@ DISTRIBUTION=${DISTRIBUTION:-rpm}
 ARCHITECTURE=${ARCHITECTURE:-x64}
 # Stage to run: all (default), build or package. See build-scripts/README.md.
 BUILD_PHASE=${BUILD_PHASE:-all}
+# CTI API the snapshots are downloaded from. Empty: the Content Manager's default.
+CTI_API_URL=${CTI_API_URL:-}
 
 case "$BUILD_PHASE" in
 all | build | package) ;;
@@ -106,8 +108,34 @@ download_snapshots() {
     echo "----------------------------------------"
 
     retry "$RETRY_ATTEMPTS" "$RETRY_DELAY_SNAPSHOTS" bash ~/build-scripts/download_snapshots.sh \
-        --env "${CTI_API_URL:-https://api.cloud.wazuh.com/api/v1}" \
+        --env "$CTI_API_URL" \
         --output-dir ~/artifacts/snapshots
+}
+
+# Records the Content Manager's default CTI API URL in artifacts/cti_api_url.txt,
+# read from the wazuh-indexer-plugins checkout, so that the package stage, which
+# has no checkout, downloads the snapshots from the API the plugin talks to
+# (wazuh/wazuh-indexer#2199).
+record_cti_api_url() {
+    echo "----------------------------------------"
+    echo "Recording the Content Manager's CTI API URL"
+    echo "----------------------------------------"
+    mkdir -p ~/artifacts
+    bash ~/build-scripts/check_cti_api_url.sh -p "$PLUGINS_REPO_DIR" >~/artifacts/cti_api_url.txt
+    echo "Content Manager (wazuh-indexer-plugins ${INDEXER_PLUGINS_BRANCH}) defaults to $(cat ~/artifacts/cti_api_url.txt)"
+}
+
+# Fails if CTI_API_URL names an API other than the Content Manager's default
+# recorded by the build stage. When CTI_API_URL is empty, that default is used.
+check_cti_api_url() {
+    local recorded=~/artifacts/cti_api_url.txt
+    if [ -z "$CTI_API_URL" ]; then
+        CTI_API_URL=$(bash ~/build-scripts/check_cti_api_url.sh -f "$recorded")
+        export CTI_API_URL
+        echo "CTI_API_URL not set: using the Content Manager's default, ${CTI_API_URL}"
+    else
+        bash ~/build-scripts/check_cti_api_url.sh -f "$recorded" -u "$CTI_API_URL"
+    fi
 }
 
 # Function to build wazuh-indexer-plugins
@@ -386,6 +414,9 @@ assemble_package() {
 # Build stage: clone the repositories, build the plugins and the OpenSearch core.
 run_build_stage() {
     clone_repositories
+    # Fail before compiling if the snapshots would come from another CTI API.
+    record_cti_api_url
+    check_cti_api_url
     # Set version env var
     VERSION=$(bash ~/build-scripts/product_version.sh)
     # Order matters
@@ -409,6 +440,7 @@ run_package_stage() {
     bash ~/build-scripts/check_stage_contract.sh \
         -d "$DISTRIBUTION" -a "$ARCHITECTURE" -r "$REVISION" -v "$VERSION" -w ~
     setup_engine_tarball
+    check_cti_api_url
     download_snapshots
     read_commits_file
     prepare_dist

@@ -69,6 +69,13 @@ on:
         type: string
         default: "main"
         required: false
+      use_production_cti:
+        description: |
+          Enable to download the CTI snapshots from the production CTI API (CTI_API_URL_PRO)
+          instead of the pre-release one (CTI_API_URL_PRE). It must be the default CTI API of
+          the Content Manager at plugins_ref, or the build fails.
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       revision:
@@ -97,6 +104,9 @@ on:
         type: string
         default: "main"
         required: false
+      use_production_cti:
+        type: boolean
+        default: false
     secrets:
       AWS_INDEXER_ACTIONS_ROLE:
         required: true
@@ -407,6 +417,7 @@ jobs:
       previous_version: ${{ steps.previous_versions.outputs.previous_version }}
       previous_4x_version: ${{ steps.previous_versions.outputs.previous_4x_version }}
       update_tests: ${{ steps.previous_versions.outputs.update_tests }}
+      cti_api_url: ${{ steps.cti_api_url.outputs.url }}
     steps:
       - id: matrix
         run: |
@@ -426,6 +437,16 @@ jobs:
             bash build-scripts/ci/resolve_previous_versions.sh)
           echo "$versions"
           echo "$versions" >> "$GITHUB_OUTPUT"
+      # One choice for the whole run: every build and assemble job gets this URL.
+      - name: Resolve the CTI API URL
+        id: cti_api_url
+        env:
+          USE_PRODUCTION_CTI: ${{ inputs.use_production_cti }}
+          CTI_API_URL_PRE: ${{ vars.CTI_API_URL_PRE }}
+          CTI_API_URL_PRO: ${{ vars.CTI_API_URL_PRO }}
+        run: |
+          url=$(bash build-scripts/ci/resolve_cti_api_url.sh)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
 
   # ==========================
   # Package targets (wazuh/wazuh-indexer#2130)
@@ -491,6 +512,7 @@ jobs:
       distribution: tar
       architecture: x64
       revision: ${{ inputs.revision }}
+      cti_api_url: ${{ needs.setup.outputs.cti_api_url }}
       version: ${{ needs.get-versions-wazuh-indexer.outputs.version }}
       wazuh_plugins_ref: ${{ needs.branches.outputs.wazuh_plugins_ref }}
       reporting_plugin_ref: ${{ needs.branches.outputs.reporting_plugin_ref }}
@@ -515,6 +537,7 @@ jobs:
       distribution: tar
       architecture: arm64
       revision: ${{ inputs.revision }}
+      cti_api_url: ${{ needs.setup.outputs.cti_api_url }}
       version: ${{ needs.get-versions-wazuh-indexer.outputs.version }}
       wazuh_plugins_ref: ${{ needs.branches.outputs.wazuh_plugins_ref }}
       reporting_plugin_ref: ${{ needs.branches.outputs.reporting_plugin_ref }}
@@ -539,6 +562,7 @@ jobs:
       distribution: deb
       architecture: x64
       revision: ${{ inputs.revision }}
+      cti_api_url: ${{ needs.setup.outputs.cti_api_url }}
       version: ${{ needs.get-versions-wazuh-indexer.outputs.version }}
       wazuh_plugins_ref: ${{ needs.branches.outputs.wazuh_plugins_ref }}
       reporting_plugin_ref: ${{ needs.branches.outputs.reporting_plugin_ref }}
@@ -563,6 +587,7 @@ jobs:
       distribution: deb
       architecture: arm64
       revision: ${{ inputs.revision }}
+      cti_api_url: ${{ needs.setup.outputs.cti_api_url }}
       version: ${{ needs.get-versions-wazuh-indexer.outputs.version }}
       wazuh_plugins_ref: ${{ needs.branches.outputs.wazuh_plugins_ref }}
       reporting_plugin_ref: ${{ needs.branches.outputs.reporting_plugin_ref }}
@@ -587,6 +612,7 @@ jobs:
       distribution: rpm
       architecture: x64
       revision: ${{ inputs.revision }}
+      cti_api_url: ${{ needs.setup.outputs.cti_api_url }}
       version: ${{ needs.get-versions-wazuh-indexer.outputs.version }}
       wazuh_plugins_ref: ${{ needs.branches.outputs.wazuh_plugins_ref }}
       reporting_plugin_ref: ${{ needs.branches.outputs.reporting_plugin_ref }}
@@ -611,6 +637,7 @@ jobs:
       distribution: rpm
       architecture: arm64
       revision: ${{ inputs.revision }}
+      cti_api_url: ${{ needs.setup.outputs.cti_api_url }}
       version: ${{ needs.get-versions-wazuh-indexer.outputs.version }}
       wazuh_plugins_ref: ${{ needs.branches.outputs.wazuh_plugins_ref }}
       reporting_plugin_ref: ${{ needs.branches.outputs.reporting_plugin_ref }}
@@ -633,6 +660,7 @@ jobs:
       distribution: tar
       architecture: x64
       revision: ${{ inputs.revision }}
+      cti_api_url: ${{ needs.setup.outputs.cti_api_url }}
       is_stage: ${{ inputs.is_stage }}
       upload: ${{ inputs.upload }}
       checksum: ${{ inputs.checksum }}
@@ -653,6 +681,7 @@ jobs:
       distribution: tar
       architecture: arm64
       revision: ${{ inputs.revision }}
+      cti_api_url: ${{ needs.setup.outputs.cti_api_url }}
       is_stage: ${{ inputs.is_stage }}
       upload: ${{ inputs.upload }}
       checksum: ${{ inputs.checksum }}
@@ -673,6 +702,7 @@ jobs:
       distribution: deb
       architecture: x64
       revision: ${{ inputs.revision }}
+      cti_api_url: ${{ needs.setup.outputs.cti_api_url }}
       is_stage: ${{ inputs.is_stage }}
       upload: ${{ inputs.upload }}
       checksum: ${{ inputs.checksum }}
@@ -693,6 +723,7 @@ jobs:
       distribution: deb
       architecture: arm64
       revision: ${{ inputs.revision }}
+      cti_api_url: ${{ needs.setup.outputs.cti_api_url }}
       is_stage: ${{ inputs.is_stage }}
       upload: ${{ inputs.upload }}
       checksum: ${{ inputs.checksum }}
@@ -713,6 +744,7 @@ jobs:
       distribution: rpm
       architecture: x64
       revision: ${{ inputs.revision }}
+      cti_api_url: ${{ needs.setup.outputs.cti_api_url }}
       is_stage: ${{ inputs.is_stage }}
       upload: ${{ inputs.upload }}
       checksum: ${{ inputs.checksum }}
@@ -733,6 +765,7 @@ jobs:
       distribution: rpm
       architecture: arm64
       revision: ${{ inputs.revision }}
+      cti_api_url: ${{ needs.setup.outputs.cti_api_url }}
       is_stage: ${{ inputs.is_stage }}
       upload: ${{ inputs.upload }}
       checksum: ${{ inputs.checksum }}

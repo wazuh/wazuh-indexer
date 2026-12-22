@@ -7,6 +7,7 @@
 #   artifacts/core/wazuh-indexer-min*<suffix>*.<ext>          core distribution (Gradle name)
 #   plugins/<internal plugin>/build/distributions/<internal plugin>-<OpenSearch version>.zip
 #   artifacts/commits.txt                                     commit of each repository
+#   artifacts/cti_api_url.txt                                 default CTI API URL of the Content Manager
 #
 # It is used by the package stage of the builder (inside the container) and by
 # build-scripts/ci/stage_contract.sh (on the CI host), so both apply the same rules.
@@ -209,6 +210,25 @@ function check_commits_file() {
     fi
 }
 
+# One line: the default CTI API URL of the Content Manager built, which the
+# package stage downloads the snapshots from (wazuh/wazuh-indexer#2199).
+function check_cti_api_url_file() {
+    local path="artifacts/cti_api_url.txt"
+    local file="${WORKSPACE}/${path}"
+    if [ ! -f "$file" ]; then
+        PROBLEMS+=("missing ${path}")
+        return
+    fi
+    local lines url
+    lines=$(grep -c . "$file" || true)
+    url=$(head -n 1 "$file" | tr -d '[:space:]')
+    if [ "$lines" -ne 1 ] || ! [[ "$url" =~ ^https?://[^[:space:]]+$ ]]; then
+        PROBLEMS+=("${path}: expected one line with the Content Manager's CTI API URL (http:// or https://)")
+        return
+    fi
+    PATHS+=("$path")
+}
+
 function main() {
     parse_args "$@"
 
@@ -216,6 +236,7 @@ function main() {
     check_core
     check_internal_plugins
     check_commits_file
+    check_cti_api_url_file
 
     if [ "${#PROBLEMS[@]}" -gt 0 ]; then
         echo "Error: the stage contract for ${DISTRIBUTION}-${ARCHITECTURE} is incomplete:" >&2

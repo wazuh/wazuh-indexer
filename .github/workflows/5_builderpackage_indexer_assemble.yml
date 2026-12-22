@@ -45,6 +45,10 @@ on:
       update_tests:
         type: string
         default: "false"
+      cti_api_url:
+        description: "CTI API the snapshots are downloaded from; must be the Content Manager's default."
+        type: string
+        required: true
     secrets:
       AWS_INDEXER_ACTIONS_ROLE:
         required: true
@@ -158,7 +162,7 @@ jobs:
 
       - name: Assemble the package with the Docker builder
         env:
-          CTI_API_URL: ${{ vars.CTI_API_URL }}
+          CTI_API_URL: ${{ inputs.cti_api_url }}
         run: |
           ENGINE_TARBALL=$(ENGINE_DIR="${{ github.workspace }}/artifacts/engine" \
             bash build-scripts/ci/find_engine_tarball.sh)

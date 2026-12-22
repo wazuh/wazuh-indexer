@@ -35,6 +35,13 @@ on:
         type: string
         default: "main"
         required: false
+      use_production_cti:
+        description: |
+          Enable to download the CTI snapshots from the production CTI API (CTI_API_URL_PRO)
+          instead of the pre-release one (CTI_API_URL_PRE). It must be the default CTI API of
+          the Content Manager at plugins_ref, or the build fails.
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       revision:
@@ -59,6 +66,9 @@ on:
         type: string
         default: "main"
         required: false
+      use_production_cti:
+        type: boolean
+        default: false
     secrets:
       QUAY_USERNAME:
         required: true
@@ -98,6 +108,7 @@ jobs:
       architecture: ${{ inputs.architecture }}
       id: ${{ inputs.id }}
       plugins_ref: ${{ inputs.plugins_ref }}
+      use_production_cti: ${{ inputs.use_production_cti }}
     secrets: inherit
 
   build-and-push-docker-image:

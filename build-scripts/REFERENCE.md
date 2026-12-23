@@ -81,6 +81,20 @@ scripts:
       contract: contract.tar and contract.json (pack), or the contract files in the workspace (unpack).
 ```
 
+## Builder image
+
+The builder runs in a Docker image defined by `builder/Dockerfile`, whose toolchain is pinned: the base image by digest and the JDK by release and SHA-256 per architecture. The apt packages are not pinned.
+
+The image is published to `quay.io/wazuh/wazuh-indexer-builder`, tagged with the first 16 hex characters of the SHA-256 of `builder/Dockerfile` followed by `builder/entrypoint.sh` (`ci/builder_image_tag.sh`). The tag changes if, and only if, one of those two files changes, so anything that must depend on the toolchain should key on this tag and not on the image digest.
+
+| Piece | What it does |
+|---|---|
+| `ci/builder_image_tag.sh` | Prints the tag of the checkout. |
+| `5_builderpackage_builder_image.yml` | Builds each architecture natively and publishes `<tag>-amd64`, `<tag>-arm64` and the multi-arch `<tag>`, only if the tag does not exist. Runs from `5_builderpackage_indexer.yml`, in parallel with its version checks. Only runs that are not pull requests publish; a pull request uses the image if it exists and otherwise builds it locally. Run it by hand with `force` to rebuild a tag, for example to pick up apt updates. |
+| `builder.sh -i` / `BUILDER_IMAGE` | Pulls the image and runs it without building. If the pull fails the image is built from the Dockerfile. |
+
+The build and assemble workflows receive the image from the `builder_image` input. An empty value builds it locally.
+
 ## Builder stages
 
 The builder (`builder/builder.sh`) runs in two stages. `-b all`, the default, runs both in the same container. `-b build` and `-b package` run one of them, so that the compilation and the assembly can run in different jobs. The package workflow (`5_builderpackage_indexer.yml`) uses them to start the compilation without waiting for the engine build.

@@ -9,6 +9,9 @@ name: (5.x) Build builder image
 # files changes. Each architecture is built natively and the two are merged into
 # one multi-arch tag.
 #
+# Untrusted runs (push: false) never publish: they use the image if it exists and
+# report an empty image otherwise, so the caller builds it locally.
+#
 # The apt packages are not pinned, so a tag reflects the apt state of its first
 # build. To pick up security updates, run this workflow with "force".
 
@@ -44,6 +47,10 @@ on:
       force:
         type: boolean
         default: false
+      push:
+        description: "Publish the image if its tag does not exist. Off for untrusted runs, which only use an existing image."
+        type: boolean
+        default: true
       id:
         type: string
         required: false
@@ -62,8 +69,8 @@ on:
         description: "AWS IAM OIDC role for authenticated pulls from ECR Public"
     outputs:
       image:
-        description: "Multi-arch image reference, repository and tag."
-        value: ${{ jobs.manifest.outputs.image }}
+        description: "Multi-arch image reference (repository and tag), or empty if the image does not exist and this run did not publish it."
+        value: ${{ jobs.manifest.outputs.image || jobs.tag.outputs.image }}
       tag:
         description: "Content tag of the image."
         value: ${{ jobs.tag.outputs.tag }}
@@ -80,6 +87,8 @@ jobs:
       - codebuild-github-actions-codebuild-runner-indexer-amd-${{ github.run_id }}-${{ github.run_attempt }}
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      build: ${{ steps.decide.outputs.build }}
+      image: ${{ steps.decide.outputs.image }}
     steps:
       - uses: actions/checkout@v7
 
@@ -87,8 +96,42 @@ jobs:
         id: tag
         run: echo "tag=$(bash build-scripts/ci/builder_image_tag.sh)" >> "$GITHUB_OUTPUT"
 
+      # The repository is public: reading it needs no login.
+      - name: Check whether the multi-arch image already exists
+        id: exists
+        run: |
+          image="${BUILDER_IMAGE_REPOSITORY}:${{ steps.tag.outputs.tag }}"
+          if docker manifest inspect "${image}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::${image} already exists."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # build: this run publishes the image. image: the reference to hand to the caller
+      # when the image is already there and stays as it is; empty otherwise (the manifest
+      # job provides it after a publish).
+      - name: Decide what this run does
+        id: decide
+        env:
+          PUSH: ${{ inputs.push }}
+          FORCE: ${{ inputs.force }}
+          EXISTS: ${{ steps.exists.outputs.exists }}
+        run: |
+          build=false
+          if [ "${PUSH}" != "false" ] && { [ "${EXISTS}" != "true" ] || [ "${FORCE}" = "true" ]; }; then
+            build=true
+          fi
+          image=""
+          if [ "${build}" != "true" ] && [ "${EXISTS}" = "true" ]; then
+            image="${BUILDER_IMAGE_REPOSITORY}:${{ steps.tag.outputs.tag }}"
+          fi
+          echo "build=${build}" >> "$GITHUB_OUTPUT"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
+
   image:
     needs: tag
+    if: ${{ needs.tag.outputs.build == 'true' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -126,6 +169,27 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # build: this run publishes the image. image: the reference to hand to the caller
+      # when the image is already there and stays as it is; empty otherwise (the manifest
+      # job provides it after a publish).
+      - name: Decide what this run does
+        id: decide
+        env:
+          PUSH: ${{ inputs.push }}
+          FORCE: ${{ inputs.force }}
+          EXISTS: ${{ steps.exists.outputs.exists }}
+        run: |
+          build=false
+          if [ "${PUSH}" != "false" ] && { [ "${EXISTS}" != "true" ] || [ "${FORCE}" = "true" ]; }; then
+            build=true
+          fi
+          image=""
+          if [ "${build}" != "true" ] && [ "${EXISTS}" = "true" ]; then
+            image="${BUILDER_IMAGE_REPOSITORY}:${{ steps.tag.outputs.tag }}"
+          fi
+          echo "build=${build}" >> "$GITHUB_OUTPUT"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
+
       # The base image comes from ECR Public. Its token is always issued in us-east-1,
       # whatever the region of the role.
       - name: Set up AWS CLI for ECR Public
@@ -152,6 +216,7 @@ jobs:
 
   manifest:
     needs: [tag, image]
+    if: ${{ needs.tag.outputs.build == 'true' }}
     timeout-minutes: 10
     runs-on:
       - codebuild-github-actions-codebuild-runner-indexer-amd-${{ github.run_id }}-${{ github.run_attempt }}

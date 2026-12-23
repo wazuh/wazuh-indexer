@@ -45,6 +45,10 @@ on:
       update_tests:
         type: string
         default: "false"
+      builder_image:
+        description: "Published builder image to pull. If empty, or if it cannot be pulled, the image is built from the Dockerfile."
+        type: string
+        default: ""
     secrets:
       AWS_INDEXER_ACTIONS_ROLE:
         required: true
@@ -159,6 +163,7 @@ jobs:
       - name: Assemble the package with the Docker builder
         env:
           CTI_API_URL: ${{ vars.CTI_API_URL }}
+          BUILDER_IMAGE: ${{ inputs.builder_image }}
         run: |
           ENGINE_TARBALL=$(ENGINE_DIR="${{ github.workspace }}/artifacts/engine" \
             bash build-scripts/ci/find_engine_tarball.sh)

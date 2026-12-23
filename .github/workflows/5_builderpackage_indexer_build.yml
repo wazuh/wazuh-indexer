@@ -52,6 +52,10 @@ on:
       security_plugin_ref:
         type: string
         required: true
+      builder_image:
+        description: "Published builder image to pull. If empty, or if it cannot be pulled, the image is built from the Dockerfile."
+        type: string
+        default: ""
     secrets:
       AWS_INDEXER_ACTIONS_ROLE:
         required: true
@@ -94,6 +98,8 @@ jobs:
             | docker login --username AWS --password-stdin public.ecr.aws
 
       - name: Build the plugins and the OpenSearch core with the Docker builder
+        env:
+          BUILDER_IMAGE: ${{ inputs.builder_image }}
         run: |
           cd build-scripts/builder
           bash ./builder.sh \

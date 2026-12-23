@@ -263,6 +263,43 @@ function update_branch_resolver() {
 }
 
 # ====
+# Update the installation-assistant fallback version in assemble.sh.
+#
+# add_wazuh_tools (build-scripts/assemble.sh) downloads the
+# wazuh-installation-assistant sources from the branch or tag named after the
+# version. The version that lives on `main` has no release references there
+# until its branch is cut, so assemble.sh falls back to the assistant's main
+# branch for that version only, pinned in ASSISTANT_MAIN_VERSION. Like the
+# branch resolver mapping, it must follow `main`'s version in lockstep, so it
+# is updated in main branch mode (--set-as-main) only; release branches keep
+# the strict branch/tag resolution.
+#
+# Arguments:
+#   $1 - version
+# ====
+function update_assistant_fallback() {
+    local version="$1"
+    local assemble_file="build-scripts/assemble.sh"
+
+    if [[ ! -f "$assemble_file" ]]; then
+        log "Assemble script not found at $assemble_file; skipping."
+        return 0
+    fi
+
+    if ! grep -qE '^ASSISTANT_MAIN_VERSION="[0-9]+\.[0-9]+\.[0-9]+"$' "$assemble_file"; then
+        log "Warning: could not locate ASSISTANT_MAIN_VERSION in $assemble_file; leaving unchanged."
+        return 0
+    fi
+
+    sed -E -i.bak \
+        's/^(ASSISTANT_MAIN_VERSION=")[0-9]+\.[0-9]+\.[0-9]+(")$/\1'"$version"'\2/' \
+        "$assemble_file"
+    rm -f "${assemble_file}.bak"
+
+    log "Updated installation-assistant fallback version to '$version' in $assemble_file"
+}
+
+# ====
 # Parse command-line arguments
 # Globals:
 #   arg_version, arg_stage, arg_date, arg_tag, arg_set_as_main
@@ -347,6 +384,7 @@ function main() {
 
     if [[ -n "$arg_set_as_main" ]]; then
         update_branch_resolver "$arg_version"
+        update_assistant_fallback "$arg_version"
         log "Main branch mode enabled: workflow references left pointing to main."
     else
         local refs_args=("$arg_version" "$arg_stage")

@@ -353,17 +353,27 @@ function remove_unneeded_files() {
 # The tools are built from the wazuh-installation-assistant sources on GitHub,
 # so the package does not depend on a nightly being published for the version.
 # The first reference that resolves wins: the branch named after the version,
-# then its tag.
+# then its tag, and, for the version still developed on `main` only, the
+# assistant's own main branch — that version has no release references there
+# until its branch is cut, so without the fallback `main` cannot assemble.
 #
 # The assistant's tools follow the per-package layout themselves (/etc/wazuh-indexer,
 # local.env, ca/, certs/, export/), so they ship as they are built but for one edit, and
 # the build checks the layout they follow rather than the text they carry: a changed
 # upstream fails the build only when it brings back the shared /etc/wazuh model.
+
+# The version developed on `main`. Kept in lockstep with main's VERSION.json by
+# tools/repository_bumper.sh (--set-as-main), like the branch resolver mapping.
+ASSISTANT_MAIN_VERSION="5.1.0"
+
 function add_wazuh_tools() {
     local version=${1}
 
     local archive_url="https://github.com/wazuh/wazuh-installation-assistant/archive"
     local refs=("refs/heads/${version}" "refs/tags/v${version}")
+    if [[ "${version}" == "${ASSISTANT_MAIN_VERSION}" ]]; then
+        refs+=("refs/heads/main")
+    fi
 
     local src_dir
     src_dir=$(mktemp -d)

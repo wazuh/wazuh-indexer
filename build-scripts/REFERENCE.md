@@ -90,7 +90,7 @@ The image is published to `quay.io/wazuh/wazuh-indexer-builder`, tagged with the
 | Piece | What it does |
 |---|---|
 | `ci/builder_image_tag.sh` | Prints the tag of the checkout. |
-| `5_builderpackage_builder_image.yml` | Builds each architecture natively and publishes `<tag>-amd64`, `<tag>-arm64` and the multi-arch `<tag>`, only if the tag does not exist. Runs from `5_builderpackage_indexer.yml`, in parallel with its version checks. Only runs that are not pull requests publish; a pull request uses the image if it exists and otherwise builds it locally. Run it by hand with `force` to rebuild a tag, for example to pick up apt updates. |
+| `5_builderpackage_builder_image.yml` | Builds each architecture natively and publishes `<tag>-amd64`, `<tag>-arm64` and the multi-arch `<tag>`, only if the tag does not exist. Runs from `5_builderpackage_indexer.yml`, in parallel with its version checks. Only runs that are not pull requests publish; a pull request uses the image if it exists and otherwise builds it locally. The registry is never required: if Quay.io is unreachable, or a login or push fails, the workflow still succeeds with an empty image and the jobs build the image locally. Run it by hand with `force` to rebuild a tag, for example to pick up apt updates. |
 | `builder.sh -i` / `BUILDER_IMAGE` | Pulls the image and runs it without building. If the pull fails the image is built from the Dockerfile. |
 
 The build and assemble workflows receive the image from the `builder_image` input. An empty value builds it locally.

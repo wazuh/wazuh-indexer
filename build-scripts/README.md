@@ -81,6 +81,8 @@ bash builder.sh -i quay.io/wazuh/wazuh-indexer-builder:<tag> -d deb -a x64 -e ./
 
 The `BUILDER_IMAGE` environment variable does the same when `-i` is not given. If the tag does not exist in the registry, because you changed one of those files, the build falls back to building the image locally.
 
+To rebuild a published tag, for example to pick up apt updates, run the `5_builderpackage_builder_image.yml` workflow by hand with `force`. How CI selects the image, the force procedure and the tag retention are in [REFERENCE.md](./REFERENCE.md#builder-image).
+
 ### Running the build stages separately
 
 By default the builder runs end to end (`-b all`). The process has two stages that can also run on their own, which is how the package workflow runs them, so that the compilation does not wait for the engine:

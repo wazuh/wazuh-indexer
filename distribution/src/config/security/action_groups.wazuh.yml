@@ -102,10 +102,11 @@ plugin:content_manager/rule/update:
   allowed_actions:
     - 'cluster:admin/content_manager/rule/update'
     - 'cluster:admin/wazuh/securityanalytics/rule/custom/write'
+    - 'cluster:admin/wazuh/securityanalytics/rule/write'
     - 'cluster:admin/opensearch/securityanalytics/rule/write'
     - 'indices:data/write/bulk'
   type: "cluster"
-  description: "Update a content manager rule resource, including its Security Analytics rule"
+  description: "Update a content manager rule resource, or enable or disable a Standard rule, including its Security Analytics rule"
 
 plugin:content_manager/rule/delete:
   reserved: true

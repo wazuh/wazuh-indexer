@@ -1,0 +1,78 @@
+name: (5.x) Measure builder image pull time
+
+# TEMPORARY (wazuh/wazuh-indexer#2133): measures, on each runner architecture, how
+# long it takes to pull the published builder image against how long it takes to
+# build it. Remove before merging.
+
+permissions:
+  contents: read
+  id-token: write
+
+on:
+  push:
+    branches:
+      - enhancement/2133-builder-image-pin
+    paths:
+      - .github/workflows/5_builderpackage_builder_image_measure.yml
+
+jobs:
+  measure:
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: amd
+          - architecture: arm64
+            runner: arm
+    runs-on:
+      - codebuild-github-actions-codebuild-runner-indexer-${{ matrix.runner }}-${{ github.run_id }}-${{ github.run_attempt }}
+    env:
+      ARCH: ${{ matrix.architecture }}
+      REPOSITORY: quay.io/wazuh/wazuh-indexer-builder
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Ensure Docker is available
+        run: bash build-scripts/ci/ensure_docker.sh
+
+      - name: Pull the published image, three cold pulls
+        run: |
+          set -euo pipefail
+          timed() {
+            local label="$1"; shift
+            local start end
+            start=$(date +%s.%N)
+            "$@" >/tmp/cmd.log 2>&1 || { cat /tmp/cmd.log; exit 1; }
+            end=$(date +%s.%N)
+            awk -v a="$start" -v b="$end" -v arch="$ARCH" -v l="$label" 'BEGIN{printf "RESULT %s %s %.1fs\n", arch, l, b-a}'
+          }
+          image="${REPOSITORY}:$(bash build-scripts/ci/builder_image_tag.sh)"
+          echo "RESULT ${ARCH} storage-driver $(docker info --format '{{.Driver}}')"
+          for i in 1 2 3; do
+            docker rmi -f "${image}" >/dev/null 2>&1 || true
+            timed "pull-${i}" docker pull "${image}"
+          done
+          echo "RESULT ${ARCH} image-size $(docker image inspect --format '{{.Size}}' "${image}" | awk '{printf "%.0f MB", $1/1000000}')"
+          echo "RESULT ${ARCH} compressed-layers $(docker manifest inspect "${image}" | grep -c digest) digests listed"
+
+      - name: Set up AWS CLI for ECR Public
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.CI_OIDC_ROLE_ARN }}
+          aws-region: ${{ secrets.CI_AWS_REGION }}
+
+      - name: Log in to ECR Public
+        run: |
+          aws ecr-public get-login-password --region us-east-1 \
+            | docker login --username AWS --password-stdin public.ecr.aws
+
+      - name: Build the image from scratch, as every package job does today
+        run: |
+          set -euo pipefail
+          docker system prune -af >/dev/null 2>&1
+          start=$(date +%s.%N)
+          docker build --file build-scripts/builder/Dockerfile --tag measure-build . >/tmp/build.log 2>&1 || { tail -50 /tmp/build.log; exit 1; }
+          end=$(date +%s.%N)
+          awk -v a="$start" -v b="$end" -v arch="$ARCH" 'BEGIN{printf "RESULT %s build-from-scratch %.1fs\n", arch, b-a}'

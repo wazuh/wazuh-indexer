@@ -36,6 +36,7 @@ on:
   push:
     branches:
       - enhancement/2133-builder-image-pin
+      - test/2133-*
   pull_request:
     paths:
       - .github/workflows/5_builderpackage_builder_image.yml

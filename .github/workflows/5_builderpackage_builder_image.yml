@@ -31,15 +31,6 @@ permissions:
 # - Invoked from another workflow
 
 on:
-  # TEMPORARY: lets the workflow run from its pull request before it exists on the
-  # default branch, where workflow_dispatch cannot find it. Remove before merging.
-  push:
-    branches:
-      - enhancement/2133-builder-image-pin
-      - test/2133-*
-  pull_request:
-    paths:
-      - .github/workflows/5_builderpackage_builder_image.yml
   workflow_dispatch:
     inputs:
       force:

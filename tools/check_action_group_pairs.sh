@@ -3,16 +3,15 @@
 set -euo pipefail
 
 # The Content Manager runs Security Analytics actions as the user who called it,
-# and each Wazuh Security Analytics action runs its upstream OpenSearch action
-# as that user too. A group that grants the first without the second is refused
-# halfway through, so a group holding a Wazuh action must also hold the upstream
-# action it runs. A group whose Content Manager action writes content must also
-# hold the cluster bulk action: the space hash update after the write is a bulk.
+# and those actions run further actions as that user too: each Wazuh Security
+# Analytics action runs its upstream OpenSearch action, and the Security
+# Analytics deletions run the cluster bulk. A group that grants an action
+# without the ones it runs is refused halfway through, so a group holding an
+# action must also hold each action that action runs as the user.
 
 GROUPS_FILE="${1:-distribution/src/config/security/action_groups.wazuh.yml}"
-BULK_ACTION="indices:data/write/bulk"
 
-# "<Wazuh action> <upstream action it runs>"
+# "<action> <action it runs as the user>"
 PAIRS=(
     "cluster:admin/wazuh/securityanalytics/rule/custom/write cluster:admin/opensearch/securityanalytics/rule/write"
     "cluster:admin/wazuh/securityanalytics/rule/custom/delete cluster:admin/opensearch/securityanalytics/rule/delete"
@@ -21,10 +20,9 @@ PAIRS=(
     "cluster:admin/wazuh/securityanalytics/detector/write cluster:admin/opensearch/securityanalytics/detector/write"
     "cluster:admin/wazuh/securityanalytics/detector/set_enabled cluster:admin/opensearch/securityanalytics/detector/write"
     "cluster:admin/wazuh/securityanalytics/detector/delete cluster:admin/opensearch/securityanalytics/detector/delete"
+    "cluster:admin/opensearch/securityanalytics/rule/delete indices:data/write/bulk"
+    "cluster:admin/wazuh/securityanalytics/space/delete indices:data/write/bulk"
 )
-
-# Content Manager actions that write content and then update the space hash.
-WRITE_ACTIONS='^cluster:admin/content_manager/((integration|decoder|rule|kvdb|filter)/(create|update|delete)|promote/create|policy/update|space/delete)$'
 
 # One "<group> <action>" line per grant. The groups are matched in awk, not in yq,
 # whose key lookups and "==" read the "*" of an aggregate group's name as a wildcard.
@@ -36,21 +34,16 @@ while IFS= read -r group; do
     actions="$(awk -v g="$group" '$1 == g { print $2 }' <<<"$GRANTS")"
 
     for pair in "${PAIRS[@]}"; do
-        read -r wazuh_action upstream_action <<<"$pair"
-        if grep -qxF "$wazuh_action" <<<"$actions" && ! grep -qxF "$upstream_action" <<<"$actions"; then
-            echo "FAIL: '${group}' grants ${wazuh_action} but not ${upstream_action}, which it runs"
+        read -r action required_action <<<"$pair"
+        if grep -qxF "$action" <<<"$actions" && ! grep -qxF "$required_action" <<<"$actions"; then
+            echo "FAIL: '${group}' grants ${action} but not ${required_action}, which it runs"
             fail=1
         fi
     done
-
-    if grep -qE "$WRITE_ACTIONS" <<<"$actions" && ! grep -qxF "$BULK_ACTION" <<<"$actions"; then
-        echo "FAIL: '${group}' writes content but does not grant ${BULK_ACTION}"
-        fail=1
-    fi
 done < <(yq 'keys | .[]' "$GROUPS_FILE")
 
 if [ "$fail" -eq 0 ]; then
-    echo "OK: every action group grants the upstream actions and the bulk its actions run"
+    echo "OK: every action group grants the actions its actions run as the user"
 fi
 
 exit "$fail"

@@ -1,5 +1,6 @@
 # Use the Ubuntu jammy image from AWS ECR Public (no pull-rate limits on CodeBuild).
-FROM public.ecr.aws/ubuntu/ubuntu:jammy
+# Pinned by digest (multi-arch index): bump it deliberately, never by tag.
+FROM public.ecr.aws/ubuntu/ubuntu:jammy@sha256:6b9a65177e10e66138afa53e4d7d6d501e294980ef532adc55af51eaf459e398
 
 USER root
 
@@ -34,36 +35,35 @@ RUN apt-get update && \
     python3-debian \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
-# Architecture-aware JDK 21 from Adoptium/Temurin, which ships both x64 and
-# aarch64 Linux builds (the OpenJDK RI is x64-only). TARGETARCH from Buildx,
-# else the host arch. --strip-components keeps JAVA_HOME stable at /opt/jdk-21.
+# Architecture-aware JDK 25 from Adoptium/Temurin, which ships both x64 and
+# aarch64 Linux builds (the OpenJDK RI is x64-only). The release and the SHA-256
+# of each tarball are pinned: to update the JDK, change the three ARGs below.
+# TARGETARCH from Buildx, else the host arch. --strip-components keeps JAVA_HOME
+# stable at /opt/jdk-25.
 ARG TARGETARCH
+ARG JDK_RELEASE=25.0.5.1+2
+ARG JDK_SHA256_X64=760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
+ARG JDK_SHA256_AARCH64=c37879e0d08eeb1baa69fcbb7758cd455b7b1c0ceab1e2a136ccb1713c530984
 RUN set -eux; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     case "$arch" in \
-      amd64) jdk_arch="x64" ;; \
-      arm64) jdk_arch="aarch64" ;; \
+      amd64) jdk_arch="x64"; jdk_sha256="${JDK_SHA256_X64}" ;; \
+      arm64) jdk_arch="aarch64"; jdk_sha256="${JDK_SHA256_AARCH64}" ;; \
       *) echo "Unsupported architecture: $arch" >&2; exit 1 ;; \
     esac; \
-    mkdir -p /opt/jdk-21; \
-    wget -O- "https://api.adoptium.net/v3/binary/latest/21/ga/linux/${jdk_arch}/jdk/hotspot/normal/eclipse" \
-      | tar xz -C /opt/jdk-21 --strip-components=1
+    jdk_file="OpenJDK25U-jdk_${jdk_arch}_linux_hotspot_$(echo "${JDK_RELEASE}" | tr '+' '_').tar.gz"; \
+    wget -O "/tmp/${jdk_file}" \
+      "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-${JDK_RELEASE%+*}%2B${JDK_RELEASE#*+}/${jdk_file}"; \
+    echo "${jdk_sha256}  /tmp/${jdk_file}" | sha256sum -c -; \
+    mkdir -p /opt/jdk-25; \
+    tar xzf "/tmp/${jdk_file}" -C /opt/jdk-25 --strip-components=1; \
+    rm -f "/tmp/${jdk_file}"
 
 # Set JAVA_HOME environment variable
-ENV JAVA_HOME=/opt/jdk-21
+ENV JAVA_HOME=/opt/jdk-25
 ENV PATH=$JAVA_HOME/bin:$PATH
-ENV GRADLE_VERSION=8.14
 ENV GRADLE_OPTS="-Xmx2048m -XX:ReservedCodeCacheSize=440m -Dmaven.repo.local=/var/m2"
 ENV GRADLE_USER_HOME=/var/gradle
-
-# Download gradle
-RUN wget https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip -P /tmp \
-    && unzip -d /opt/gradle /tmp/gradle-${GRADLE_VERSION}-bin.zip \
-    && rm /tmp/gradle-${GRADLE_VERSION}-bin.zip
-
-# Set GRADLE_HOME environment variable
-ENV GRADLE_HOME=/opt/gradle/gradle-${GRADLE_VERSION}
-ENV PATH=$GRADLE_HOME/bin:$PATH
 
 # Clean up APT when done
 RUN apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*

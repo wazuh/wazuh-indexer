@@ -1,6 +1,7 @@
 services:
   wazuh-indexer-builder:
-    image: wazuh-indexer-builder:${VERSION}
+    # BUILDER_IMAGE: a published builder image (builder.sh -i); otherwise built from the Dockerfile.
+    image: ${BUILDER_IMAGE:-wazuh-indexer-builder:${VERSION}}
     container_name: wazuh-indexer-builder_${VERSION}
     build:
       context: ./../..

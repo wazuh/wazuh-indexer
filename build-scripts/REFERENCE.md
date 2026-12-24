@@ -81,6 +81,49 @@ scripts:
       contract: contract.tar and contract.json (pack), or the contract files in the workspace (unpack).
 ```
 
+## Builder image
+
+The builder runs in a Docker image defined by `builder/Dockerfile`, whose toolchain is pinned: the base image by digest and the JDK by release and SHA-256 per architecture. The apt packages are not pinned.
+
+The image is published to `quay.io/wazuh/wazuh-indexer-builder`, tagged with the first 16 hex characters of the SHA-256 of `builder/Dockerfile` followed by `builder/entrypoint.sh` (`ci/builder_image_tag.sh`). The tag changes if, and only if, one of those two files changes, so anything that must depend on the toolchain should key on this tag and not on the image digest.
+
+| Piece | What it does |
+|---|---|
+| `ci/builder_image_tag.sh` | Prints the tag of the checkout. |
+| `5_builderpackage_builder_image.yml` | Builds each architecture natively and publishes `<tag>-amd64`, `<tag>-arm64` and the multi-arch `<tag>`, only if the tag does not exist. Runs from `5_builderpackage_indexer.yml`, in parallel with its version checks. Only runs that are not pull requests publish; a pull request uses the image if it exists and otherwise builds it locally. The registry is never required: if Quay.io is unreachable, or a login or push fails, the workflow still succeeds with an empty image and the jobs build the image locally. Run it by hand with `force` to rebuild a tag, for example to pick up apt updates. |
+| `builder.sh -i` / `BUILDER_IMAGE` | Pulls the image and runs it without building. If the pull fails the image is built from the Dockerfile. |
+
+The build and assemble workflows receive the image from the `builder_image` input. An empty value builds it locally.
+
+### How the image is selected
+
+Each run of `5_builderpackage_indexer.yml` computes the tag of its checkout and looks it up in the registry:
+
+| Registry state | Event | Result |
+|---|---|---|
+| Tag exists | any | The jobs pull it. Nothing is built or published. |
+| Tag missing | push, schedule or dispatch | The workflow builds both architectures, publishes the tag and the jobs pull it. |
+| Tag missing | pull request | Nothing is published. The jobs build the image locally. |
+| Registry unreachable, or a login or push fails | any | The workflow still succeeds with an empty image and the jobs build it locally. |
+
+A pull request that does not touch `builder/Dockerfile` or `builder/entrypoint.sh` therefore uses the image of its base branch. Pull requests from forks never publish and never log in to the registry.
+
+### Forcing a rebuild
+
+A tag is never rebuilt on its own, so the apt packages inside it stay as they were when it was first published. To rebuild and overwrite a tag, for example to pick up security updates or after a bad publish, run the image workflow by hand with `force`:
+
+```bash
+gh workflow run 5_builderpackage_builder_image.yml -R wazuh/wazuh-indexer --ref <branch> -f force=true
+```
+
+Run it on the branch whose tag you want to refresh. The workflow rebuilds both architectures, overwrites `<tag>-amd64`, `<tag>-arm64` and `<tag>`, and later package runs of any branch that hashes to the same tag pull the new image. Runs already in progress keep the image they pulled.
+
+To change the toolchain for good, edit `builder/Dockerfile` or `builder/entrypoint.sh`: the tag changes and the next run publishes it without any manual step.
+
+### Retention
+
+Tags are content hashes and only appear when `builder/Dockerfile` or `builder/entrypoint.sh` changes, so there are few. They are not expired automatically. A tag may be deleted once no active branch hashes to it, keeping the most recent few as a rollback margin. Deleting a tag is safe: builds that still want it fall back to a local build, and the next run publishes it again. Cleanup is manual until the tag count justifies a scheduled job.
+
 ## Builder stages
 
 The builder (`builder/builder.sh`) runs in two stages. `-b all`, the default, runs both in the same container. `-b build` and `-b package` run one of them, so that the compilation and the assembly can run in different jobs. The package workflow (`5_builderpackage_indexer.yml`) uses them to start the compilation without waiting for the engine build.

@@ -1,0 +1,307 @@
+run-name: Build the Wazuh Indexer builder image | ${{ inputs.id }}
+name: (5.x) Build builder image
+
+# Publishes the Docker image the package builds run in (wazuh/wazuh-indexer#2133).
+#
+# The image is identified by its content: the tag is a hash of the Dockerfile and
+# entrypoint.sh (build-scripts/ci/builder_image_tag.sh). If that tag already exists
+# in the registry nothing is built, so the image is rebuilt only when one of those
+# files changes. Each architecture is built natively and the two are merged into
+# one multi-arch tag.
+#
+# Untrusted runs (push: false, or a pull_request event) never publish: they use the
+# image if it exists and report an empty image otherwise, so the caller builds it locally.
+#
+# The registry is never a single point of failure. If Quay.io cannot be reached, or a
+# login or push fails, this workflow still succeeds and reports an empty image, and the
+# callers build the image locally. Only a broken Dockerfile fails it.
+#
+# The apt packages are not pinned, so a tag reflects the apt state of its first
+# build. To pick up security updates, run this workflow with "force".
+
+env:
+  BUILDER_IMAGE_REPOSITORY: quay.io/wazuh/wazuh-indexer-builder
+
+permissions:
+  contents: read
+  id-token: write
+
+# This workflow runs when any of the following occur:
+# - Run manually
+# - Invoked from another workflow
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild and overwrite the image even if its tag already exists."
+        type: boolean
+        default: false
+      id:
+        description: "ID used to identify the workflow uniquely."
+        type: string
+        required: false
+  workflow_call:
+    inputs:
+      force:
+        type: boolean
+        default: false
+      push:
+        description: "Publish the image if its tag does not exist. Off for untrusted runs, which only use an existing image."
+        type: boolean
+        default: true
+      id:
+        type: string
+        required: false
+    secrets:
+      QUAY_USERNAME:
+        required: true
+        description: "Quay.io username"
+      QUAY_TOKEN:
+        required: true
+        description: "Quay.io token"
+      CI_AWS_REGION:
+        required: true
+        description: "AWS region of the OIDC role used to pull the base image"
+      CI_OIDC_ROLE_ARN:
+        required: true
+        description: "AWS IAM OIDC role for authenticated pulls from ECR Public"
+    outputs:
+      image:
+        description: "Multi-arch image reference (repository and tag), or empty if the image does not exist and this run did not publish it."
+        value: ${{ jobs.manifest.outputs.image || jobs.tag.outputs.image }}
+      tag:
+        description: "Content tag of the image."
+        value: ${{ jobs.tag.outputs.tag }}
+
+# One run per tag at a time, never cancelled half-way: a push must complete.
+concurrency:
+  group: builder-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    timeout-minutes: 5
+    runs-on:
+      - codebuild-github-actions-codebuild-runner-indexer-amd-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      build: ${{ steps.decide.outputs.build }}
+      image: ${{ steps.decide.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compute the content tag
+        id: tag
+        run: echo "tag=$(bash build-scripts/ci/builder_image_tag.sh)" >> "$GITHUB_OUTPUT"
+
+      # The repository is public: reading it needs no login. A tag that is not there is
+      # "missing", whether it never existed or was deleted or expired (Quay.io answers
+      # differently for each); any other failure (unreachable, timeout, 5xx) is "unavailable".
+      - name: Check whether the multi-arch image already exists
+        id: exists
+        run: |
+          image="${BUILDER_IMAGE_REPOSITORY}:${{ steps.tag.outputs.tag }}"
+          if output=$(docker manifest inspect "${image}" 2>&1); then
+            state=exists
+            echo "::notice::${image} already exists."
+          elif grep -qiE 'no such manifest|was deleted or has expired' <<< "${output}"; then
+            state=missing
+          else
+            state=unavailable
+            echo "::warning::Could not reach the registry (${output}). The builder image will be built locally."
+          fi
+          echo "state=${state}" >> "$GITHUB_OUTPUT"
+
+      # build: this run publishes the image. image: the reference to hand to the caller
+      # when the image is there and stays as it is; empty otherwise (the manifest job
+      # provides it after a publish, and a registry that is down leaves it empty).
+      - name: Decide what this run does
+        id: decide
+        env:
+          PUSH: ${{ inputs.push }}
+          FORCE: ${{ inputs.force }}
+          EVENT: ${{ github.event_name }}
+          STATE: ${{ steps.exists.outputs.state }}
+        run: |
+          push=true
+          if [ "${PUSH}" = "false" ] || [ "${EVENT}" = "pull_request" ]; then
+            push=false
+          fi
+          build=false
+          image=""
+          ref="${BUILDER_IMAGE_REPOSITORY}:${{ steps.tag.outputs.tag }}"
+          case "${STATE}" in
+            exists)
+              if [ "${push}" = "true" ] && [ "${FORCE}" = "true" ]; then build=true; else image="${ref}"; fi
+              ;;
+            missing)
+              if [ "${push}" = "true" ]; then build=true; fi
+              ;;
+          esac
+          echo "push=${push} state=${STATE} build=${build} image=${image:-<none>}"
+          echo "build=${build}" >> "$GITHUB_OUTPUT"
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: tag
+    if: ${{ needs.tag.outputs.build == 'true' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: amd
+          - architecture: arm64
+            runner: arm
+    runs-on:
+      - codebuild-github-actions-codebuild-runner-indexer-${{ matrix.runner }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve the image reference
+        run: echo "IMAGE=${BUILDER_IMAGE_REPOSITORY}:${{ needs.tag.outputs.tag }}-${{ matrix.architecture }}" >> "$GITHUB_ENV"
+
+      # TODO: remove once Docker daemon and Compose are baked into the runner image.
+      - name: Ensure Docker is available
+        run: bash build-scripts/ci/ensure_docker.sh
+
+      # The registry steps do not fail the job: without the image the callers build it locally.
+      - name: Log in to Quay.io
+        id: login
+        continue-on-error: true
+        env:
+          QUAY_USERNAME: ${{ secrets.QUAY_USERNAME }}
+          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
+        run: echo "${QUAY_TOKEN}" | docker login --username "${QUAY_USERNAME}" --password-stdin quay.io
+
+      - name: Check whether the image already exists
+        id: exists
+        if: steps.login.outcome == 'success'
+        run: |
+          if docker manifest inspect "${IMAGE}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::${IMAGE} already exists."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The base image comes from ECR Public. Its token is always issued in us-east-1,
+      # whatever the region of the role.
+      - name: Set up AWS CLI for ECR Public
+        if: steps.login.outcome == 'success' && (steps.exists.outputs.exists != 'true' || inputs.force)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.CI_OIDC_ROLE_ARN }}
+          aws-region: ${{ secrets.CI_AWS_REGION }}
+
+      - name: Log in to ECR Public
+        if: steps.login.outcome == 'success' && (steps.exists.outputs.exists != 'true' || inputs.force)
+        run: |
+          aws ecr-public get-login-password --region us-east-1 \
+            | docker login --username AWS --password-stdin public.ecr.aws
+
+      # A failing build is a defect of the Dockerfile and fails the job.
+      - name: Build the image
+        id: build
+        if: steps.login.outcome == 'success' && (steps.exists.outputs.exists != 'true' || inputs.force)
+        run: |
+          docker build \
+            --file build-scripts/builder/Dockerfile \
+            --tag "${IMAGE}" \
+            .
+
+      - name: Push the image
+        id: push
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: docker push "${IMAGE}"
+
+      # The manifest job must only merge architecture tags that hold this run's image. A
+      # forced run that fails to push leaves the previous image under the tag, so the
+      # tag's existence proves nothing: each architecture reports readiness explicitly,
+      # when it pushed, or when its tag already exists and is not being replaced.
+      - name: Mark the architecture as ready
+        id: ready
+        if: steps.push.outcome == 'success' || (steps.exists.outputs.exists == 'true' && !inputs.force)
+        continue-on-error: true
+        run: echo "${IMAGE}" > ready-${{ matrix.architecture }}
+
+      - name: Upload the readiness marker
+        if: steps.ready.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: builder-image-ready-${{ matrix.architecture }}
+          path: ready-${{ matrix.architecture }}
+          retention-days: 1
+
+      - name: Report a registry failure
+        if: steps.login.outcome == 'failure'
+        run: echo "::warning::Could not log in to Quay.io. The builder image will be built locally."
+
+  manifest:
+    needs: [tag, image]
+    if: ${{ needs.tag.outputs.build == 'true' }}
+    timeout-minutes: 10
+    runs-on:
+      - codebuild-github-actions-codebuild-runner-indexer-amd-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      image: ${{ steps.report.outputs.image }}
+    steps:
+      - name: Resolve the image reference
+        run: echo "IMAGE=${BUILDER_IMAGE_REPOSITORY}:${{ needs.tag.outputs.tag }}" >> "$GITHUB_ENV"
+
+      - name: Log in to Quay.io
+        id: login
+        continue-on-error: true
+        env:
+          QUAY_USERNAME: ${{ secrets.QUAY_USERNAME }}
+          QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
+        run: echo "${QUAY_TOKEN}" | docker login --username "${QUAY_USERNAME}" --password-stdin quay.io
+
+      - name: Download the readiness markers
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: builder-image-ready-*
+          path: ready
+
+      # Both architectures must be ready, or the tag would mix images of two runs.
+      - name: Check both architectures
+        id: ready
+        run: |
+          if [ -f ready/builder-image-ready-amd64/ready-amd64 ] && [ -f ready/builder-image-ready-arm64/ready-arm64 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::The image of at least one architecture was not pushed. ${IMAGE} is left as it is."
+          fi
+
+      # The tag is created from the two per-architecture images, only once both are ready.
+      # imagetools only needs the buildx CLI plugin, not a builder, so nothing is pulled
+      # from Docker Hub.
+      - name: Create the multi-arch tag
+        id: manifest
+        if: steps.login.outcome == 'success' && steps.ready.outputs.ready == 'true'
+        continue-on-error: true
+        run: |
+          if [ "${{ inputs.force }}" != "true" ] && docker manifest inspect "${IMAGE}" >/dev/null 2>&1; then
+            echo "::notice::${IMAGE} already exists."
+          else
+            docker buildx imagetools create --tag "${IMAGE}" "${IMAGE}-amd64" "${IMAGE}-arm64"
+            echo "::notice::Published ${IMAGE}."
+          fi
+
+      # An empty image tells the callers to build the image locally.
+      - name: Report the image
+        id: report
+        if: always()
+        run: |
+          if [ "${{ steps.manifest.outcome }}" = "success" ]; then
+            echo "image=${IMAGE}" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::${IMAGE} was not published. The builder image will be built locally."
+            echo "image=" >> "$GITHUB_OUTPUT"
+          fi

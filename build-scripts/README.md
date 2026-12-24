@@ -55,6 +55,7 @@ Arguments:
 -d DISTRIBUTION [Optional] Distribution, default is 'rpm'.
 -a ARCHITECTURE [Optional] Architecture, default is 'x64'.
 -b BUILD_PHASE  [Optional] Stage to run: all, build or package, default is 'all'.
+-i BUILDER_IMAGE [Optional] Builder image to pull instead of building it, e.g. quay.io/wazuh/wazuh-indexer-builder:<tag>. If it cannot be pulled, the image is built locally.
 -D      Destroy the docker environment
 -h      Print help
 ```
@@ -67,6 +68,20 @@ bash builder.sh -d deb -a x64 -R 1 -S true -e ./wazuh-engine-5.0.0-linux-amd64.t
 ```
 
 The resulting package will be stored at `wazuh-indexer/artifacts/dist`.
+
+### Using the published builder image
+
+By default `builder.sh` builds the builder image from `builder/Dockerfile` on every run. The CI workflows instead pull a published image, which saves that build (about a minute per job). The image is tagged with a hash of `builder/Dockerfile` and `builder/entrypoint.sh`, so a new image is published only when one of them changes. To get the tag of your checkout and use the image:
+
+```bash
+bash build-scripts/ci/builder_image_tag.sh
+# Within wazuh-indexer/build-scripts/builder
+bash builder.sh -i quay.io/wazuh/wazuh-indexer-builder:<tag> -d deb -a x64 -e ./wazuh-engine-5.0.0-linux-amd64.tar.gz
+```
+
+The `BUILDER_IMAGE` environment variable does the same when `-i` is not given. If the tag does not exist in the registry, because you changed one of those files, the build falls back to building the image locally.
+
+To rebuild a published tag, for example to pick up apt updates, run the `5_builderpackage_builder_image.yml` workflow by hand with `force`. How CI selects the image, the force procedure and the tag retention are in [REFERENCE.md](./REFERENCE.md#builder-image).
 
 ### Running the build stages separately
 

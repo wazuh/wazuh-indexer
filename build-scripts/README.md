@@ -71,7 +71,7 @@ The resulting package will be stored at `wazuh-indexer/artifacts/dist`.
 
 ### Using the published builder image
 
-By default `builder.sh` builds the builder image from `builder/Dockerfile` on every run. The CI workflows instead pull a published image, which saves that build (about 35 s on x64 and several minutes on arm64). The image is tagged with a hash of `builder/Dockerfile` and `builder/entrypoint.sh`, so a new image is published only when one of them changes. To get the tag of your checkout and use the image:
+By default `builder.sh` builds the builder image from `builder/Dockerfile` on every run. The CI workflows instead pull a published image, which saves that build (about a minute per job). The image is tagged with a hash of `builder/Dockerfile` and `builder/entrypoint.sh`, so a new image is published only when one of them changes. To get the tag of your checkout and use the image:
 
 ```bash
 bash build-scripts/ci/builder_image_tag.sh

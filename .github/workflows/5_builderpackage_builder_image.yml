@@ -96,7 +96,8 @@ jobs:
         run: echo "tag=$(bash build-scripts/ci/builder_image_tag.sh)" >> "$GITHUB_OUTPUT"
 
       # The repository is public: reading it needs no login. A tag that is not there is
-      # "missing"; any other failure (unreachable, timeout, 5xx) is "unavailable".
+      # "missing", whether it never existed or was deleted or expired (Quay.io answers
+      # differently for each); any other failure (unreachable, timeout, 5xx) is "unavailable".
       - name: Check whether the multi-arch image already exists
         id: exists
         run: |
@@ -104,7 +105,7 @@ jobs:
           if output=$(docker manifest inspect "${image}" 2>&1); then
             state=exists
             echo "::notice::${image} already exists."
-          elif grep -qi 'no such manifest' <<< "${output}"; then
+          elif grep -qiE 'no such manifest|was deleted or has expired' <<< "${output}"; then
             state=missing
           else
             state=unavailable
@@ -212,9 +213,29 @@ jobs:
             .
 
       - name: Push the image
+        id: push
         if: steps.build.outcome == 'success'
         continue-on-error: true
         run: docker push "${IMAGE}"
+
+      # The manifest job must only merge architecture tags that hold this run's image. A
+      # forced run that fails to push leaves the previous image under the tag, so the
+      # tag's existence proves nothing: each architecture reports readiness explicitly,
+      # when it pushed, or when its tag already exists and is not being replaced.
+      - name: Mark the architecture as ready
+        id: ready
+        if: steps.push.outcome == 'success' || (steps.exists.outputs.exists == 'true' && !inputs.force)
+        continue-on-error: true
+        run: echo "${IMAGE}" > ready-${{ matrix.architecture }}
+
+      - name: Upload the readiness marker
+        if: steps.ready.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: builder-image-ready-${{ matrix.architecture }}
+          path: ready-${{ matrix.architecture }}
+          retention-days: 1
 
       - name: Report a registry failure
         if: steps.login.outcome == 'failure'
@@ -232,9 +253,6 @@ jobs:
       - name: Resolve the image reference
         run: echo "IMAGE=${BUILDER_IMAGE_REPOSITORY}:${{ needs.tag.outputs.tag }}" >> "$GITHUB_ENV"
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
       - name: Log in to Quay.io
         id: login
         continue-on-error: true
@@ -243,10 +261,30 @@ jobs:
           QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
         run: echo "${QUAY_TOKEN}" | docker login --username "${QUAY_USERNAME}" --password-stdin quay.io
 
-      # The tag is created from the two per-architecture images, only once both exist.
+      - name: Download the readiness markers
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: builder-image-ready-*
+          path: ready
+
+      # Both architectures must be ready, or the tag would mix images of two runs.
+      - name: Check both architectures
+        id: ready
+        run: |
+          if [ -f ready/builder-image-ready-amd64/ready-amd64 ] && [ -f ready/builder-image-ready-arm64/ready-arm64 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::The image of at least one architecture was not pushed. ${IMAGE} is left as it is."
+          fi
+
+      # The tag is created from the two per-architecture images, only once both are ready.
+      # imagetools only needs the buildx CLI plugin, not a builder, so nothing is pulled
+      # from Docker Hub.
       - name: Create the multi-arch tag
         id: manifest
-        if: steps.login.outcome == 'success'
+        if: steps.login.outcome == 'success' && steps.ready.outputs.ready == 'true'
         continue-on-error: true
         run: |
           if [ "${{ inputs.force }}" != "true" ] && docker manifest inspect "${IMAGE}" >/dev/null 2>&1; then

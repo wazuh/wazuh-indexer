@@ -470,7 +470,7 @@ jobs:
     if: ${{ contains(fromJSON(inputs.architecture), 'x64') }}
     concurrency:
       group: indexer-engine-${{ github.run_id }}-${{ github.run_attempt }}-x64
-    uses: wazuh/wazuh/.github/workflows/5_builderpackage_engine-standalone.yml@v5.0.1-rc1
+    uses: wazuh/wazuh/.github/workflows/5_builderpackage_engine-standalone.yml@5.0.1
     permissions:
       id-token: write
       contents: read
@@ -486,7 +486,7 @@ jobs:
     if: ${{ contains(fromJSON(inputs.architecture), 'arm64') }}
     concurrency:
       group: indexer-engine-${{ github.run_id }}-${{ github.run_attempt }}-arm64
-    uses: wazuh/wazuh/.github/workflows/5_builderpackage_engine-standalone.yml@v5.0.1-rc1
+    uses: wazuh/wazuh/.github/workflows/5_builderpackage_engine-standalone.yml@5.0.1
     permissions:
       id-token: write
       contents: read

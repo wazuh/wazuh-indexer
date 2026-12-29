@@ -241,28 +241,32 @@ jobs:
               bash /build-scripts/ci/test_credentials.sh
           '
 
+      # The previous release is installed and started, so these run in the systemd
+      # container like the DEB update tests, not in the plain UBI image.
       - name: Test RPM package update stopping the indexer
         if: ${{ inputs.distribution == 'rpm' && inputs.update_tests == 'true' }}
         run: |
-          docker run --rm --privileged \
-            -v "${{ github.workspace }}/artifacts/dist:/artifacts/dist" \
-            -v "${{ github.workspace }}/build-scripts/:/build-scripts/" \
-            "$UBI_IMAGE" \
-            bash -c "bash /build-scripts/indexer_node_install.sh ${{ inputs.previous_version }} && \
-                     systemctl stop wazuh-indexer && \
-                     yum localinstall '/artifacts/dist/${{ steps.package.outputs.name }}' -y && \
-                     if systemctl is-active --quiet wazuh-indexer; then echo 'Indexer running (unexpected)'; exit 1; else echo 'Indexer stopped (expected)'; fi"
+          SYSTEMD_IMAGE="$UBI_INIT_IMAGE" \
+          bash build-scripts/run_in_systemd_container.sh "${{ github.workspace }}" '
+            set -e
+            command -v curl >/dev/null || dnf install -y -q curl
+            bash /build-scripts/indexer_node_install.sh ${{ inputs.previous_version }}
+            systemctl stop wazuh-indexer
+            yum localinstall "/artifacts/dist/${{ steps.package.outputs.name }}" -y
+            if systemctl is-active --quiet wazuh-indexer; then echo "Indexer running (unexpected)"; exit 1; else echo "Indexer stopped (expected)"; fi
+          '
 
       - name: Test RPM package update without stopping the indexer
         if: ${{ inputs.distribution == 'rpm' && inputs.update_tests == 'true' }}
         run: |
-          docker run --rm --privileged \
-            -v "${{ github.workspace }}/artifacts/dist:/artifacts/dist" \
-            -v "${{ github.workspace }}/build-scripts/:/build-scripts/" \
-            "$UBI_IMAGE" \
-            bash -c "bash /build-scripts/indexer_node_install.sh ${{ inputs.previous_version }} && \
-                     yum localinstall '/artifacts/dist/${{ steps.package.outputs.name }}' -y && \
-                     if systemctl is-active --quiet wazuh-indexer; then echo 'Indexer running (expected)'; else echo 'Indexer not running (unexpected)'; exit 1; fi"
+          SYSTEMD_IMAGE="$UBI_INIT_IMAGE" \
+          bash build-scripts/run_in_systemd_container.sh "${{ github.workspace }}" '
+            set -e
+            command -v curl >/dev/null || dnf install -y -q curl
+            bash /build-scripts/indexer_node_install.sh ${{ inputs.previous_version }}
+            yum localinstall "/artifacts/dist/${{ steps.package.outputs.name }}" -y
+            if systemctl is-active --quiet wazuh-indexer; then echo "Indexer running (expected)"; else echo "Indexer not running (unexpected)"; exit 1; fi
+          '
 
       - name: Test RPM package refuses upgrade from 4.x
         if: ${{ inputs.distribution == 'rpm' && inputs.previous_4x_version != '' }}

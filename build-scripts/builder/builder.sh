@@ -26,7 +26,7 @@ function check_project_root_folder() {
 # ====
 function parse_args() {
 
-    while getopts ":p:r:s:n:t:c:u:R:S:d:a:e:b:Dh" arg; do
+    while getopts ":p:r:s:n:t:c:u:R:S:d:a:e:b:i:Dh" arg; do
         case $arg in
         h)
             usage
@@ -58,6 +58,9 @@ function parse_args() {
             ;;
         b)
             BUILD_PHASE=$OPTARG
+            ;;
+        i)
+            BUILDER_IMAGE=$OPTARG
             ;;
         R)
             REVISION=$OPTARG
@@ -132,6 +135,7 @@ function usage() {
     echo -e "-d DISTRIBUTION\t[Optional] Distribution, default is 'rpm'."
     echo -e "-a ARCHITECTURE\t[Optional] Architecture, default is 'x64'."
     echo -e "-b BUILD_PHASE\t[Optional] Stage to run: all, build or package, default is 'all'."
+    echo -e "-i BUILDER_IMAGE\t[Optional] Builder image to pull instead of building it, e.g. quay.io/wazuh/wazuh-indexer-builder:<tag>. If it cannot be pulled, the image is built locally."
     echo -e "-D\tDestroy the docker environment"
     echo -e "-h\tPrint help"
 }
@@ -172,6 +176,7 @@ function main() {
     export DISTRIBUTION
     export ARCHITECTURE
     export BUILD_PHASE
+    export BUILDER_IMAGE
 
     if [[ "$DESTROY" == true || "$DESTROY" == "1" ]]; then
         $compose_cmd down -v
@@ -184,8 +189,21 @@ function main() {
         exit 1
     fi
 
+    # Use a published builder image when one is given; otherwise, or if it cannot be
+    # pulled, build it from the Dockerfile.
+    build_flag="--build"
+    if [ -n "$BUILDER_IMAGE" ]; then
+        if docker pull "$BUILDER_IMAGE"; then
+            build_flag="--no-build"
+        else
+            echo "Warning: could not pull ${BUILDER_IMAGE}, building the builder image locally." >&2
+            BUILDER_IMAGE=""
+            export BUILDER_IMAGE
+        fi
+    fi
+
     # Fail the job if the builder container exits non-zero.
-    $compose_cmd up --build --abort-on-container-exit --exit-code-from wazuh-indexer-builder
+    $compose_cmd up $build_flag --abort-on-container-exit --exit-code-from wazuh-indexer-builder
     #$compose_cmd down -v
 }
 

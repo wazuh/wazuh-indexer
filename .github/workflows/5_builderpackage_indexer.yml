@@ -360,6 +360,18 @@ jobs:
           echo "version=$(bash ./tools/product_version.sh)" >> "$GITHUB_OUTPUT"
           echo "opensearch_version=$(bash ./tools/opensearch_version.sh)" >> "$GITHUB_OUTPUT"
 
+  # The builder image the build and assemble jobs run in (wazuh/wazuh-indexer#2133).
+  # Runs in parallel with the version checks. Only trusted runs publish it; a pull
+  # request uses the image if it exists and otherwise builds it locally.
+  builder-image:
+    uses: ./.github/workflows/5_builderpackage_builder_image.yml
+    permissions:
+      contents: read
+      id-token: write
+    secrets: inherit
+    with:
+      push: ${{ github.event_name != 'pull_request' }}
+
   compatibility-check:
     timeout-minutes: 5
     runs-on:
@@ -477,7 +489,7 @@ jobs:
     secrets: inherit
 
   build-tar-x64:
-    needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer]
+    needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer, builder-image]
     if: ${{ contains(fromJSON(inputs.distribution), 'tar') && contains(fromJSON(inputs.architecture), 'x64') }}
     concurrency:
       group: indexer-build-${{ github.run_id }}-${{ github.run_attempt }}-tar-x64
@@ -499,9 +511,10 @@ jobs:
       alerting_plugin_ref: ${{ needs.branches.outputs.alerting_plugin_ref }}
       common_utils_plugin_ref: ${{ needs.branches.outputs.common_utils_plugin_ref }}
       security_plugin_ref: ${{ needs.branches.outputs.security_plugin_ref }}
+      builder_image: ${{ needs.builder-image.outputs.image }}
 
   build-tar-arm64:
-    needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer]
+    needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer, builder-image]
     if: ${{ contains(fromJSON(inputs.distribution), 'tar') && contains(fromJSON(inputs.architecture), 'arm64') }}
     concurrency:
       group: indexer-build-${{ github.run_id }}-${{ github.run_attempt }}-tar-arm64
@@ -523,9 +536,10 @@ jobs:
       alerting_plugin_ref: ${{ needs.branches.outputs.alerting_plugin_ref }}
       common_utils_plugin_ref: ${{ needs.branches.outputs.common_utils_plugin_ref }}
       security_plugin_ref: ${{ needs.branches.outputs.security_plugin_ref }}
+      builder_image: ${{ needs.builder-image.outputs.image }}
 
   build-deb-x64:
-    needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer]
+    needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer, builder-image]
     if: ${{ contains(fromJSON(inputs.distribution), 'deb') && contains(fromJSON(inputs.architecture), 'x64') }}
     concurrency:
       group: indexer-build-${{ github.run_id }}-${{ github.run_attempt }}-deb-x64
@@ -547,9 +561,10 @@ jobs:
       alerting_plugin_ref: ${{ needs.branches.outputs.alerting_plugin_ref }}
       common_utils_plugin_ref: ${{ needs.branches.outputs.common_utils_plugin_ref }}
       security_plugin_ref: ${{ needs.branches.outputs.security_plugin_ref }}
+      builder_image: ${{ needs.builder-image.outputs.image }}
 
   build-deb-arm64:
-    needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer]
+    needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer, builder-image]
     if: ${{ contains(fromJSON(inputs.distribution), 'deb') && contains(fromJSON(inputs.architecture), 'arm64') }}
     concurrency:
       group: indexer-build-${{ github.run_id }}-${{ github.run_attempt }}-deb-arm64
@@ -571,9 +586,10 @@ jobs:
       alerting_plugin_ref: ${{ needs.branches.outputs.alerting_plugin_ref }}
       common_utils_plugin_ref: ${{ needs.branches.outputs.common_utils_plugin_ref }}
       security_plugin_ref: ${{ needs.branches.outputs.security_plugin_ref }}
+      builder_image: ${{ needs.builder-image.outputs.image }}
 
   build-rpm-x64:
-    needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer]
+    needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer, builder-image]
     if: ${{ contains(fromJSON(inputs.distribution), 'rpm') && contains(fromJSON(inputs.architecture), 'x64') }}
     concurrency:
       group: indexer-build-${{ github.run_id }}-${{ github.run_attempt }}-rpm-x64
@@ -595,9 +611,10 @@ jobs:
       alerting_plugin_ref: ${{ needs.branches.outputs.alerting_plugin_ref }}
       common_utils_plugin_ref: ${{ needs.branches.outputs.common_utils_plugin_ref }}
       security_plugin_ref: ${{ needs.branches.outputs.security_plugin_ref }}
+      builder_image: ${{ needs.builder-image.outputs.image }}
 
   build-rpm-arm64:
-    needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer]
+    needs: [setup, branches, compatibility-check, get-versions-wazuh-indexer, builder-image]
     if: ${{ contains(fromJSON(inputs.distribution), 'rpm') && contains(fromJSON(inputs.architecture), 'arm64') }}
     concurrency:
       group: indexer-build-${{ github.run_id }}-${{ github.run_attempt }}-rpm-arm64
@@ -619,9 +636,10 @@ jobs:
       alerting_plugin_ref: ${{ needs.branches.outputs.alerting_plugin_ref }}
       common_utils_plugin_ref: ${{ needs.branches.outputs.common_utils_plugin_ref }}
       security_plugin_ref: ${{ needs.branches.outputs.security_plugin_ref }}
+      builder_image: ${{ needs.builder-image.outputs.image }}
 
   assemble-tar-x64:
-    needs: [setup, build-tar-x64, engine-x64]
+    needs: [setup, build-tar-x64, engine-x64, builder-image]
     if: ${{ contains(fromJSON(inputs.distribution), 'tar') && contains(fromJSON(inputs.architecture), 'x64') }}
     uses: ./.github/workflows/5_builderpackage_indexer_assemble.yml
     permissions:
@@ -639,9 +657,10 @@ jobs:
       previous_version: ${{ needs.setup.outputs.previous_version }}
       previous_4x_version: ${{ needs.setup.outputs.previous_4x_version }}
       update_tests: ${{ needs.setup.outputs.update_tests }}
+      builder_image: ${{ needs.builder-image.outputs.image }}
 
   assemble-tar-arm64:
-    needs: [setup, build-tar-arm64, engine-arm64]
+    needs: [setup, build-tar-arm64, engine-arm64, builder-image]
     if: ${{ contains(fromJSON(inputs.distribution), 'tar') && contains(fromJSON(inputs.architecture), 'arm64') }}
     uses: ./.github/workflows/5_builderpackage_indexer_assemble.yml
     permissions:
@@ -659,9 +678,10 @@ jobs:
       previous_version: ${{ needs.setup.outputs.previous_version }}
       previous_4x_version: ${{ needs.setup.outputs.previous_4x_version }}
       update_tests: ${{ needs.setup.outputs.update_tests }}
+      builder_image: ${{ needs.builder-image.outputs.image }}
 
   assemble-deb-x64:
-    needs: [setup, build-deb-x64, engine-x64]
+    needs: [setup, build-deb-x64, engine-x64, builder-image]
     if: ${{ contains(fromJSON(inputs.distribution), 'deb') && contains(fromJSON(inputs.architecture), 'x64') }}
     uses: ./.github/workflows/5_builderpackage_indexer_assemble.yml
     permissions:
@@ -679,9 +699,10 @@ jobs:
       previous_version: ${{ needs.setup.outputs.previous_version }}
       previous_4x_version: ${{ needs.setup.outputs.previous_4x_version }}
       update_tests: ${{ needs.setup.outputs.update_tests }}
+      builder_image: ${{ needs.builder-image.outputs.image }}
 
   assemble-deb-arm64:
-    needs: [setup, build-deb-arm64, engine-arm64]
+    needs: [setup, build-deb-arm64, engine-arm64, builder-image]
     if: ${{ contains(fromJSON(inputs.distribution), 'deb') && contains(fromJSON(inputs.architecture), 'arm64') }}
     uses: ./.github/workflows/5_builderpackage_indexer_assemble.yml
     permissions:
@@ -699,9 +720,10 @@ jobs:
       previous_version: ${{ needs.setup.outputs.previous_version }}
       previous_4x_version: ${{ needs.setup.outputs.previous_4x_version }}
       update_tests: ${{ needs.setup.outputs.update_tests }}
+      builder_image: ${{ needs.builder-image.outputs.image }}
 
   assemble-rpm-x64:
-    needs: [setup, build-rpm-x64, engine-x64]
+    needs: [setup, build-rpm-x64, engine-x64, builder-image]
     if: ${{ contains(fromJSON(inputs.distribution), 'rpm') && contains(fromJSON(inputs.architecture), 'x64') }}
     uses: ./.github/workflows/5_builderpackage_indexer_assemble.yml
     permissions:
@@ -719,9 +741,10 @@ jobs:
       previous_version: ${{ needs.setup.outputs.previous_version }}
       previous_4x_version: ${{ needs.setup.outputs.previous_4x_version }}
       update_tests: ${{ needs.setup.outputs.update_tests }}
+      builder_image: ${{ needs.builder-image.outputs.image }}
 
   assemble-rpm-arm64:
-    needs: [setup, build-rpm-arm64, engine-arm64]
+    needs: [setup, build-rpm-arm64, engine-arm64, builder-image]
     if: ${{ contains(fromJSON(inputs.distribution), 'rpm') && contains(fromJSON(inputs.architecture), 'arm64') }}
     uses: ./.github/workflows/5_builderpackage_indexer_assemble.yml
     permissions:
@@ -739,6 +762,7 @@ jobs:
       previous_version: ${{ needs.setup.outputs.previous_version }}
       previous_4x_version: ${{ needs.setup.outputs.previous_4x_version }}
       update_tests: ${{ needs.setup.outputs.update_tests }}
+      builder_image: ${{ needs.builder-image.outputs.image }}
 
   reaper-build-tar-x64:
     needs: [engine-x64]

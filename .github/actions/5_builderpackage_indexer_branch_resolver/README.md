@@ -1,25 +1,25 @@
 # Wazuh Indexer Branch Resolver Action
 
-GitHub's limit on Workflow inputs is 10. As Wazuh Indexer is built out of multiple repositories, hitting this limit is more than a possible scenario. This action helps to reduce the number of inputs by automatically resolving the correct branches for dependent repositories based on the current branch and VERSION.json files.
+GitHub's limit on Workflow inputs is 10. As Wazuh Indexer is built out of multiple repositories, hitting this limit is more than a possible scenario. This action helps to reduce the number of inputs by automatically resolving the correct git reference (branch or tag) for dependent repositories based on the input reference and VERSION.json files.
 
-By invoking this action, the workflows that build wazuh-indexer packages can simplify their input parameters and ensure that the correct branches are used for all dependent repositories. This criteria is based on the following decision tree:
+By invoking this action, the workflows that build wazuh-indexer packages can simplify their input parameters and ensure that the correct references are used for all dependent repositories. This criteria is based on the following decision tree:
 
 ```
-1. Does the input branch exist in the repository?
-   ├─ YES → Use that branch
+1. Does the input reference (branch or tag) exist in the repository?
+   ├─ YES → Use that reference
    └─ NO → Continue to step 2
 
-2. Does the input branch exist in any other repository?
-   ├─ YES → Read the product version from that repository's branch (present in VERSION.json)
-   │        └─ Use version-based branch on repositories missing the input branch (the in-development version maps to `main`, e.g. 4.12.1 → 4.12.1)
+2. Does the input reference exist in any other repository?
+   ├─ YES → Read the product version from that repository's reference (present in VERSION.json)
+   │        └─ Use the version-based branch on repositories missing the input reference (e.g. 4.12.1 → 4.12.1)
    └─ NO → Continue to step 3
 
 3. Does VERSION.json exist in the current repository?
-   ├─ YES → Use version-based branch
+   ├─ YES → Use the version-based branch
    └─ NO → ERROR: No fallback available
 ```
 
-> **Note:** Only the version currently under development on the `main` branch maps to `main`; every other version maps directly to its own same-named branch. This mapping lives in `resolve_branches.sh` and is kept in sync automatically by the repository bumper (`tools/repository_bumper.sh`) whenever `main` is bumped (`--set-as-main`), so it should not need manual edits.
+> **Note:** A version maps to its own same-named branch, except the version declared in this repository's `VERSION.json`, which maps to the branch recorded in the `VERSION_BRANCH` variable of `resolve_branches.sh`: `main` while that version is under development on `main`, and the release branch itself once the version has been branched. The repository bumper (`tools/repository_bumper.sh`) rewrites `VERSION_BRANCH` on every bump (`main` with `--set-as-main`, the bumped version otherwise), so it should not need manual edits. When merging a release branch upward, keep the target branch's value.
 
 ## Usage
 
@@ -35,9 +35,9 @@ All dependencies are available in standard GitHub Actions runners.
 
 ### Inputs
 
-| Input    | Description                      | Required | Default |
-| -------- | -------------------------------- | -------- | ------- |
-| `branch` | Branch name to check and resolve | Yes      | -       |
+| Input    | Description                       | Required | Default |
+| -------- | --------------------------------- | -------- | ------- |
+| `branch` | Branch or tag to check and resolve | Yes      | -       |
 
 ### Outputs
 
@@ -60,8 +60,8 @@ wazuh-indexer-reporting=main
 
 The action will fail with a non-zero exit code in the following scenarios:
 
-1. No branch name provided
-2. Branch not found in any repo and no VERSION.json available
+1. No reference provided
+2. Reference not found in any repo and no VERSION.json available
 3. Unable to parse VERSION.json files
 4. Network errors when accessing remote repositories
 
@@ -118,8 +118,8 @@ bash .github/actions/5_builderpackage_indexer_branch_resolver/resolve_branches.s
 
 ## Examples
 
-**Branch exists in every repository**
-  - Scenario: input branch exists in all the repositories.
+**Reference exists in every repository**
+  - Scenario: input branch or tag exists in all the repositories.
   - Input: *feature-xyz*
   - Output:
     ```
@@ -132,7 +132,7 @@ bash .github/actions/5_builderpackage_indexer_branch_resolver/resolve_branches.s
     wazuh-indexer-security=feature-xyz
     ```
 
-**Branch exists in one of the repositories**
+**Reference exists in one of the repositories**
 
 - Scenario: input branch exists in **wazuh-indexer-plugins** but not in **wazuh-indexer-reporting**, **wazuh-indexer-security-analytics**, **wazuh-indexer-notifications**, **wazuh-indexer-common-utils**, **wazuh-indexer-alerting** and **wazuh-indexer-security**. Input branch is based on version *4.12.1*.
 - Input: *feature-xyz*
@@ -147,7 +147,7 @@ bash .github/actions/5_builderpackage_indexer_branch_resolver/resolve_branches.s
     wazuh-indexer-security=4.12.1
     ```
 
-**Branch doesn't exist in any repository**
+**Reference doesn't exist in any repository**
 
 - Scenario: input branch does not exist on any repository. The branch in **wazuh-indexer** (holding the main code) is based on version *4.13.1*.
 - Input: *feature-xyz*

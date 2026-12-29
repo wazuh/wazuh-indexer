@@ -206,6 +206,8 @@ jobs:
           git checkout HEAD -- VERSION.json 2>/dev/null || true
           git checkout HEAD -- CHANGELOG.md 2>/dev/null || true
           git checkout HEAD -- distribution/packages/src/rpm/wazuh-indexer.rpm.spec 2>/dev/null || true
+          # The branch resolver's fallback follows the version, not the pinned references
+          git checkout HEAD -- .github/actions/5_builderpackage_indexer_branch_resolver/resolve_branches.sh 2>/dev/null || true
           # Add any other repository-specific version files here
 
           if git diff --staged --quiet; then

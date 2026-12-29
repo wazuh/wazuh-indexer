@@ -1,5 +1,6 @@
 #!/bin/bash
-# Determines the correct branch for each repo based on input and VERSION.json
+# Determines the git reference (branch or tag) to use for each repo based on
+# the input reference and VERSION.json
 
 set -e
 
@@ -46,9 +47,21 @@ REPO_URLS=(
 declare -A BRANCH_EXISTS
 declare -A VERSION
 
+# Branch holding the version declared in this repository's VERSION.json. It is
+# the fallback for that version when the input reference exists nowhere:
+# "main" while the version is the one under development on main, and the
+# release branch itself (named after the version) once the version has been
+# branched. Every other version falls back to the branch named after it.
+# Maintained by tools/repository_bumper.sh on every bump; do not edit by hand.
+VERSION_BRANCH="5.0.1"
+
 extract_version_branch() {
     local version="$1"
-    [ "$version" == "5.0.1" ] && echo "main" || echo "$version"
+    if [[ "$version" == "$(extract_current_repo_version)" ]]; then
+        echo "$VERSION_BRANCH"
+    else
+        echo "$version"
+    fi
 }
 
 navigate_to_project_root() {
@@ -73,8 +86,8 @@ check_branch_existence() {
     for i in "${!REPOS[@]}"; do
         local repo="${REPOS[$i]}"
         local url="${REPO_URLS[$i]}"
-        echo "Checking $repo for branch '$BRANCH'..." >&2
-        if _retry 3 5 bash -c 'git ls-remote --exit-code --heads "$@" &>/dev/null' _ "$url" "$BRANCH"; then
+        echo "Checking $repo for reference '$BRANCH'..." >&2
+        if _retry 3 5 bash -c 'git ls-remote --exit-code --heads --tags "$@" &>/dev/null' _ "$url" "$BRANCH"; then
             BRANCH_EXISTS["$repo"]=1
             # Fetch VERSION.json directly from GitHub raw URL
             local owner version_json_url version
@@ -83,15 +96,15 @@ check_branch_existence() {
             version=$(curl -sfL --retry 3 --retry-delay 5 --connect-timeout 10 --max-time 30 "$version_json_url" | jq -r '.version' 2>/dev/null)
             if [[ -n "$version" && "$version" != "null" ]]; then
                 VERSION["$repo"]="$version"
-                echo "    Found branch and version: $version" >&2
+                echo "    Found reference and version: $version" >&2
             else
                 VERSION["$repo"]=""
-                echo "    Found branch but VERSION.json not found!" >&2
+                echo "    Found reference but VERSION.json not found!" >&2
             fi
         else
             BRANCH_EXISTS["$repo"]=0
             VERSION["$repo"]=""
-            echo "    Branch not found." >&2
+            echo "    Reference not found." >&2
         fi
     done
 }
@@ -108,7 +121,7 @@ get_branches_to_use() {
     local current_version
     current_version=$(extract_current_repo_version)
     if [[ $all_missing -eq 1 ]]; then
-        echo "Branch '$BRANCH' not found in any repo, using current repo's reference." >&2
+        echo "Reference '$BRANCH' not found in any repo, using current repo's version." >&2
         if [[ -n "$current_version" && "$current_version" != "null" ]]; then
             local fallback_branch
             fallback_branch=$(extract_version_branch "$current_version")
@@ -116,7 +129,7 @@ get_branches_to_use() {
                 echo "${repo}=${fallback_branch}"
             done
         else
-            echo "ERROR: Branch '$BRANCH' not found in any repo and no VERSION.json in current repo." >&2
+            echo "ERROR: Reference '$BRANCH' not found in any repo and no VERSION.json in current repo." >&2
             exit 1
         fi
     else
@@ -138,7 +151,7 @@ get_branches_to_use() {
                     fallback_branch=$(extract_version_branch "$current_version")
                     echo "${repo}=${fallback_branch}"
                 else
-                    echo "ERROR: Branch '$BRANCH' not found in $repo and no fallback version available." >&2
+                    echo "ERROR: Reference '$BRANCH' not found in $repo and no fallback version available." >&2
                     exit 1
                 fi
             fi
@@ -149,7 +162,7 @@ get_branches_to_use() {
 main() {
     local BRANCH="$1"
     if [[ -z "$BRANCH" ]]; then
-        echo "Usage: $0 <branch-name>"
+        echo "Usage: $0 <branch-or-tag>"
         exit 1
     fi
     navigate_to_project_root

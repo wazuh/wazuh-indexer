@@ -1,8 +1,8 @@
 name: "Branch Resolver"
-description: "Select the appropriate branch for dependent repositories based on the current branch"
+description: "Select the git reference (branch or tag) to use for dependent repositories based on the input reference"
 inputs:
   branch:
-    description: "Branch to check"
+    description: "Branch or tag to resolve"
     required: true
 outputs:
   wazuh_indexer_plugins_branch:

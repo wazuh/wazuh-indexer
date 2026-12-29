@@ -4,9 +4,9 @@
 # Repository Bumper Script
 # =========================
 # This script updates the VERSION.json file and the changelog section of the
-# RPM spec file for a new version release, then (depending on flags)
-# reinitializes CHANGELOG.md and pins workflow references to the right
-# branch/tag.
+# RPM spec file for a new version release, points the branch resolver's
+# fallback at the bumped branch, then (depending on flags) reinitializes
+# CHANGELOG.md and pins workflow references to the right branch/tag.
 #
 # Usage: repository_bumper.sh --version VERSION --stage STAGE --date DATE [--tag] [--set-as-main]
 #
@@ -227,21 +227,22 @@ function update_rpm_changelog() {
 }
 
 # ====
-# Update the branch resolver action's version->main mapping.
+# Update the branch resolver action's fallback branch.
 #
 # The branch resolver (.github/actions/5_builderpackage_indexer_branch_resolver)
-# maps the version that lives on `main` to the literal branch `main`, and every
-# other version to its own same-named branch. That mapping is hardcoded, so when
-# `main`'s version is bumped it must be updated in lockstep, otherwise the
-# resolver keeps pointing the old version at `main` and the new one at a branch
-# that does not exist yet. This is only relevant in main branch mode
-# (--set-as-main); release branches map to themselves and need no change.
+# maps the version declared in VERSION.json to the branch recorded in its
+# VERSION_BRANCH variable, and every other version to its own same-named
+# branch. That value is hardcoded, so every bump must keep it in step with the
+# branch being bumped: `main` in main branch mode (--set-as-main), otherwise the
+# release branch itself, which is named after the version. A release branch
+# inherits the value of the branch it was cut from, which would send its own
+# version back to `main` once the version is bumped (see #2272).
 #
 # Arguments:
-#   $1 - version
+#   $1 - branch the version in VERSION.json lives on
 # ====
 function update_branch_resolver() {
-    local version="$1"
+    local branch="$1"
     local resolver_file=".github/actions/5_builderpackage_indexer_branch_resolver/resolve_branches.sh"
 
     if [[ ! -f "$resolver_file" ]]; then
@@ -249,17 +250,15 @@ function update_branch_resolver() {
         return 0
     fi
 
-    if ! grep -qE '\[ "\$version" == "[0-9]+\.[0-9]+\.[0-9]+" \] && echo "main"' "$resolver_file"; then
-        log "Warning: could not locate version->main mapping in $resolver_file; leaving unchanged."
+    if ! grep -qE '^VERSION_BRANCH="[^"]*"$' "$resolver_file"; then
+        log "Warning: could not locate VERSION_BRANCH in $resolver_file; leaving unchanged."
         return 0
     fi
 
-    sed -E -i.bak \
-        's/(\[ "\$version" == ")[0-9]+\.[0-9]+\.[0-9]+(" \] && echo "main")/\1'"$version"'\2/' \
-        "$resolver_file"
+    sed -E -i.bak 's/^VERSION_BRANCH="[^"]*"$/VERSION_BRANCH="'"$branch"'"/' "$resolver_file"
     rm -f "${resolver_file}.bak"
 
-    log "Updated branch resolver mapping to '$version' -> main in $resolver_file"
+    log "Updated branch resolver: the version in VERSION.json now falls back to '$branch' in $resolver_file"
 }
 
 # ====
@@ -346,9 +345,10 @@ function main() {
     fi
 
     if [[ -n "$arg_set_as_main" ]]; then
-        update_branch_resolver "$arg_version"
+        update_branch_resolver "main"
         log "Main branch mode enabled: workflow references left pointing to main."
     else
+        update_branch_resolver "$arg_version"
         local refs_args=("$arg_version" "$arg_stage")
         [[ -n "$arg_tag" ]] && refs_args+=("--tag")
         bash "$(dirname "${BASH_SOURCE[0]}")/workflow_refs_sync.sh" "${refs_args[@]}"
